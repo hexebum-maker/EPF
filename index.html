@@ -3529,10 +3529,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       })()));
     var BUILD = { 'sec-taktik': secTaktik, 'sec-atem': function (c2, d2) { return secAtem(d2); }, 'sec-rettung': secRettung, 'sec-gefahrgut': secGefahrgut, 'sec-standort': secStandort, 'sec-wetter': secWetter, 'sec-daten': secDaten, 'sec-besatzung': secBesatzung, 'sec-toolbox': secToolbox, 'sec-nachf': secNachf, 'sec-gefahr': secGefahr, 'sec-matrix': secMatrix, 'sec-lage': secLage, 'sec-ablauf': secAblauf, 'sec-beachten': secBeachten, 'sec-tagebuch': secTagebuch, 'sec-medien': secMedien, 'sec-funk': secFunk, 'sec-verbrauch': secVerbrauch, 'sec-abschluss': secAbschluss };
     SECS.forEach(function (x) { app.append(BUILD[x[0]](cfg, d)); });
-    /* Einsatzlage direkt nach „Besatzung“ (sonst vor dem ersten Bereich) */
+    /* Einsatzlage zwischen „Einsatzdaten“ und „Besatzung“ (sonst vor dem ersten Bereich) */
     (function () {
       var lb = lageBox(d), bz = document.getElementById('sec-besatzung'), first = app.querySelector('.accbar');
-      if (bz && bz.parentNode === app) bz.after(lb); else if (first) first.after(lb); else app.prepend(lb);
+      if (bz && bz.parentNode === app) bz.before(lb); else if (first) first.after(lb); else app.prepend(lb);
     })();
     var JL = { 'sec-taktik': 'Weiter: Taktik und Vorgehen', 'sec-matrix': 'Weiter: Gefahrenmatrix ausfüllen', 'sec-lage': 'Weiter: erste Lagemeldung absetzen', 'sec-ablauf': 'Weiter: Abarbeitung' };
     [['sec-gefahr', ['sec-taktik', 'sec-matrix', 'sec-lage']], ['sec-taktik', ['sec-matrix', 'sec-lage']], ['sec-matrix', ['sec-lage']], ['sec-lage', ['sec-ablauf']]].forEach(function (j) {
