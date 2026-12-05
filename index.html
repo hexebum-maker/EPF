@@ -594,6 +594,9 @@ details.settings select { min-height: 48px; width: 100%; border: 1px solid var(-
 .archh[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-top: 4px; }
 .archb { padding: 0 12px 12px; display: grid; gap: 8px; }
 .archb h4 { margin: 4px 0 0; }
+.archb > .tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.archb > .tools .btn { width: 100%; margin: 0; }
+.archb > .tools .status { grid-column: 1 / -1; }
 .archkv { display: grid; gap: 4px; font-size: 15px; }
 .archkv b { font-weight: 600; }
 .archrep { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-m, ui-monospace, monospace); font-size: 13px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 0; max-height: 60vh; overflow: auto; }
@@ -4904,7 +4907,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v24 · 05.12.2026';
+  var APPVER = 'v25 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
