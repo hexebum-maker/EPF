@@ -40,12 +40,15 @@
 :root[data-theme="signal"] .card { border-left: 6px solid #d7141a; }
 :root[data-theme="signal"] .chip { min-height: 54px; font-size: 18px; }
 :root[data-theme="signal"] .chip[aria-pressed="true"] { background: #d7141a; border-color: #d7141a; color: #fff; }
-:root[data-theme="signal"] .halarm { background: repeating-linear-gradient(45deg, #ffd400 0 14px, #111 14px 28px); color: #000; }
+:root[data-theme="signal"] .halarm { background: #ffd400; color: #000; border: 6px solid #111; border-image: repeating-linear-gradient(45deg, #111 0 8px, #ffd400 8px 16px) 6; border-radius: 0; }
+:root[data-theme="d112"] .halarm { background: #ff3b6b; color: #12020a; }
+:root[data-theme="night"] .halarm { background: #5a0d08; color: #ffd6d2; border: 1px solid #c0291f; }
 :root[data-theme="night"] {
   --bg: #000000; --surface: #0b0000; --fg: #d23a2e; --muted: #94322a; --line: #2e0805; --chip: #150202;
   --accent: #c0291f; --accent-fg: #ffd6d2; --ok: #c0291f; --ok-bg: #1a0402; --warn: #ff5a4d; --warn-bg: #240503; color-scheme: dark;
 }
 :root[data-theme="night"] img, :root[data-theme="night"] video, :root[data-theme="night"] iframe { filter: brightness(.55) sepia(1) hue-rotate(-30deg) saturate(2); }
+:root[data-theme="night"] .chip[aria-pressed="true"], :root[data-theme="night"] .btn:not(.ghost) { background: #4a0b07; border-color: #c0291f; color: #ffb3ab; }
 :root[data-theme="night"] .acc .n, :root[data-theme="night"] .atstep .sn { color: #ffd6d2; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
