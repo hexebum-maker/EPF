@@ -401,7 +401,7 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
   .card h2 { font-size: 22px; }
   .clocks { gap: 8px; }
   .hwx { padding: 0 8px; font-size: 15px; }
-  body.scrolled .brand, body.scrolled .seg, body.scrolled .cdate { display: none; }
+  body.scrolled .brand, body.scrolled .top .seg, body.scrolled .cdate { display: none; }
   body.scrolled .top { padding-top: 6px; padding-bottom: 6px; }
   body.scrolled .clocks { margin-left: 0; width: 100%; justify-content: space-between; }
   body.scrolled .clock { font-size: 24px; }
@@ -476,8 +476,9 @@ body.idle .nav, body.idle #hstr { display: none; }
 .wxmapbox { display: grid; gap: 8px; margin: 10px 0 14px; }
 .wxmapbox h4 { margin: 0; }
 .wxmap { height: 340px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); overflow: hidden; z-index: 0; }
-.wxseg { width: 100%; }
-.wxseg button { flex: 1; }
+.wxseg { display: flex; width: 100%; background: var(--chip); border-radius: 10px; padding: 3px; gap: 3px; }
+.wxseg button { flex: 1; border: 0; background: transparent; color: var(--fg); min-height: 44px; border-radius: 8px; font-weight: 600; font-size: 16px; }
+.wxseg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
 .wxctl { display: flex; align-items: center; gap: 10px; }
 .wxctl[hidden], .wxleg[hidden] { display: none; }
 .wxctl input[type=range] { flex: 1; accent-color: var(--accent); min-height: 44px; }
@@ -519,7 +520,9 @@ body.idle .nav, body.idle #hstr { display: none; }
 .whst.on { color: var(--accent); font-weight: 600; }
 .whclr[hidden] { display: none; }
 .zwl { display: grid; gap: 6px; margin-bottom: 8px; }
-.zwr { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 48px; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 10px; background: var(--surface); }
+.zwr { display: grid; grid-template-columns: auto minmax(104px, 1fr) auto 46px; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 10px; background: var(--surface); }
+.zwr input[type=time] { min-width: 0; width: 100%; min-height: 44px; padding: 0 6px; font-size: 17px; }
+@media (max-width: 560px) { .atrow.nm { grid-template-columns: minmax(0, 1fr); gap: 4px; } }
 .zwr b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .zwn { font-weight: 700; color: var(--muted); }
 .agtsel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 10px; }
@@ -1481,7 +1484,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var ctl = h('div', { class: 'wxctl' }, play, rng, tl);
     var leg = h('div', { class: 'wxleg' }, h('span', { text: 'leicht' }), h('i', { style: 'background:#88ddee' }), h('i', { style: 'background:#0099cc' }), h('i', { style: 'background:#ffee00' }), h('i', { style: 'background:#ff4400' }), h('i', { style: 'background:#c10000' }), h('span', { text: 'stark' }));
     var blitz = ext('https://map.blitzortung.org/', 'Blitze live (Blitzortung.org)');
-    var box = h('div', { class: 'wxmapbox' }, h('h4', { text: 'Live-Karte' }), h('div', { class: 'seg wxseg', role: 'group', 'aria-label': 'Kartenebene' }, bR, bW), mapEl, ctl, leg, st, h('div', { class: 'links' }, blitz));
+    var box = h('div', { class: 'wxmapbox' }, h('h4', { text: 'Live-Karte' }), h('div', { class: 'wxseg', role: 'group', 'aria-label': 'Kartenebene' }, bR, bW), mapEl, ctl, leg, st, h('div', { class: 'links' }, blitz));
     var map = null, frames = [], layers = [], cur = 0, timer = null, running = true, windG = null, windT = null, started = false;
     function where() { var p = (d.loc && d.loc.lat != null) ? d.loc : S.here; return p && p.lat != null ? p : null; }
     function blitzUpd() { var p = where(); blitz.setAttribute('href', p ? 'https://map.blitzortung.org/#9/' + p.lat.toFixed(3) + '/' + p.lon.toFixed(3) : 'https://map.blitzortung.org/'); }
@@ -1525,7 +1528,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     }
     function windLoad() {
       if (!map || lay !== 'wind') return;
-      var c = map.getCenter(), b = map.getBounds(), la = [], lo = [], N = 5;
+      var b = map.getBounds(), la = [], lo = [], N = mapEl.offsetWidth < 500 ? 4 : 5;
       var dla = (b.getNorth() - b.getSouth()) / (N + 1), dlo = (b.getEast() - b.getWest()) / (N + 1);
       for (var i = 1; i <= N; i++) for (var k = 1; k <= N; k++) { la.push((b.getSouth() + dla * i).toFixed(3)); lo.push((b.getWest() + dlo * k).toFixed(3)); }
       st.textContent = 'Wind wird geladen …';
@@ -4343,7 +4346,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v16 · 05.12.2026';
+  var APPVER = 'v17 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
