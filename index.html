@@ -1122,10 +1122,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         if (H.time[i] > now) next.push({ t: H.time[i].slice(11, 16), temp: H.temperature_2m[i], code: H.weather_code[i], pr: H.precipitation[i], pp: H.precipitation_probability[i], ws: H.wind_speed_10m[i], wg: H.wind_gusts_10m[i], wd: H.wind_direction_10m[i], day: H.is_day[i] });
       }
       S.wx = { at: Date.now(), t: now.slice(11, 16), temp: c.temperature_2m, feel: c.apparent_temperature, code: c.weather_code, day: c.is_day, pr: c.precipitation, ws: c.wind_speed_10m, wg: c.wind_gusts_10m, wd: c.wind_direction_10m, next: next };
-      S.wxErr = ''; wxApply(); save(); upd(); headWx();
+      S.wxErr = ''; wxApply(); save(); headWx();
       return S.wx;
-    }).catch(function (e) { S.wxErr = (e && e.message) || 'Wetter nicht verfügbar.'; upd(); return null; })
-      .then(function (x) { WXBUSY = null; return x; });
+    }).catch(function (e) { S.wxErr = (e && e.message) || 'Wetter nicht verfügbar.'; return null; })
+      .then(function (x) { WXBUSY = null; upd(); return x; });
     return WXBUSY;
   }
   function wxSummary(w) {
