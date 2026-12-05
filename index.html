@@ -3515,7 +3515,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     ['Einsatzende', ['sec-abschluss']]
   ];
   var NAVT = { 'sec-daten': 'Alarm', 'sec-besatzung': 'Besatzung', 'sec-gefahr': 'Erkundung', 'sec-taktik': 'Taktik', 'sec-matrix': 'Gefahrenmatrix', 'sec-rettung': 'Rettungskarte', 'sec-gefahrgut': 'Gefahrgut', 'sec-standort': 'Karte', 'sec-wetter': 'Wetter', 'sec-toolbox': 'Toolbox', 'sec-lage': 'Lagemeldung', 'sec-nachf': 'Nachforderung', 'sec-atem': 'Atemschutz', 'sec-ablauf': 'Abarbeitung', 'sec-tagebuch': 'Einsatztagebuch', 'sec-medien': 'Fotos', 'sec-funk': 'Funk', 'sec-verbrauch': 'Verbrauchsmaterial', 'sec-abschluss': 'Abschluss' };
-  var BASIS = ['sec-daten', 'sec-besatzung', 'sec-gefahr', 'sec-taktik', 'sec-toolbox', 'sec-lage', 'sec-nachf', 'sec-ablauf', 'sec-tagebuch', 'sec-abschluss'];
+  /* Gefahrenmatrix (AAAA-C-EEEE) gehört zu jeder Lage */
+  var BASIS = ['sec-daten', 'sec-besatzung', 'sec-gefahr', 'sec-taktik', 'sec-matrix', 'sec-toolbox', 'sec-lage', 'sec-nachf', 'sec-ablauf', 'sec-tagebuch', 'sec-abschluss'];
   var LAGEN = [
     {
       id: 'pkw', name: 'PKW-Brand', mode: 'brand',
@@ -3975,6 +3976,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       MAIN_ALL.forEach(function (x) { if (main.indexOf(x) < 0 && hasContent(x, d)) main.push(x); });
     }
     if (!CFG[S.mode].atem) prom = prom.filter(function (x) { return x !== 'sec-atem'; });
+    main = main.filter(function (x, i) { return main.indexOf(x) === i; });
     var hidden = L ? MAIN_ALL.filter(function (x) { return main.indexOf(x) < 0; }) : [];
     return { main: main.concat(prom), prom: prom, hidden: hidden };
   }
@@ -4346,7 +4348,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v17 · 05.12.2026';
+  var APPVER = 'v18 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
