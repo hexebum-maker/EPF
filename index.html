@@ -239,12 +239,12 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 .quick .chip { background: var(--surface); border-color: var(--accent); color: var(--accent); }
 .quick .chip:active { background: var(--accent); color: var(--accent-fg); }
 /* Ereignis-Leiste */
-.evbar { grid-column: 1 / -1; background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 12px; display: grid; gap: 10px; }
+.evbar { grid-column: 1 / -1; background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; padding: 12px 10px; display: grid; gap: 10px; }
 .evh { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: baseline; }
 .evh b { font-family: var(--font-d); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .evh span { color: var(--muted); font-size: 14px; }
-.evg { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
-.evb { display: grid; gap: 2px; align-content: center; min-height: 58px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: inherit; text-align: left; cursor: pointer; }
+.evg { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.evb { display: grid; gap: 2px; align-content: center; min-height: 58px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: inherit; text-align: left; cursor: pointer; }
 .evb b { font-size: 15px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
 .evb .evt { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .evb .evt:empty { display: none; }
@@ -257,6 +257,7 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 .evp .row { margin: 0; }
 /* „auto“: von der App abgeleitet */
 .atag { display: inline-block; margin-left: 8px; padding: 0 5px; border: 1px solid currentColor; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .8; vertical-align: middle; line-height: 1.5; }
+.atag[hidden] { display: none; }
 .chip.auto::after { content: "auto"; margin-left: 8px; padding: 0 5px; border: 1px solid currentColor; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
 .arow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
 .arow .ago { min-height: 56px; min-width: 52px; font-size: 20px; margin: 0; }
@@ -3450,8 +3451,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* Eine Zeile Verbrauchsmaterial mit − / +; „auto“ zeigt, wenn die App den Wert gesetzt hat (Atemluftflaschen) */
   function vbStepper(d, v) {
     var key = v[0] || 'sonst';
-    var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', value: d.vb[key] || '', 'aria-label': v[0] || 'Sonstiges', oninput: function () { d.vb[key] = inp.value; save(); } });
-    function bump(n) { var x = parseFloat(inp.value || '0') || 0; x = Math.max(0, x + n); inp.value = String(Math.round(x * 100) / 100); d.vb[key] = inp.value; save(); }
+    /* upd(): dieselbe Position kann zweimal zu sehen sein (Verbrauch und Folgefrage „Betriebsstoffe gebunden“) */
+    var inp = h('input', { type: 'number', inputmode: 'decimal', min: '0', value: d.vb[key] || '', 'aria-label': v[0] || 'Sonstiges', oninput: function () { d.vb[key] = inp.value; save(); upd(); } });
+    function bump(n) { var x = parseFloat(inp.value || '0') || 0; x = Math.max(0, x + n); inp.value = String(Math.round(x * 100) / 100); d.vb[key] = inp.value; save(); upd(); }
     var tag = h('small', { class: 'atag', text: 'auto', hidden: true });
     var left = v[0] ? h('div', null, v[0], tag) : textField('Sonstiges Material', d.vb, 'sonst_l', { ph: 'Sonstiges Material' });
     function sync() {
@@ -4696,7 +4698,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v20 · 05.12.2026';
+  var APPVER = 'v21 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
