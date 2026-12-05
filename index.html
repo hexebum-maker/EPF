@@ -387,6 +387,10 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
 .lb-f .sub { flex: 1; min-width: 200px; margin: 0; }
 .lb-btn { min-height: 44px; }
 .lagebox.inalarm { border-width: 1px; background: var(--bg); }
+.mini.pin { display: inline-flex; align-items: center; gap: 4px; }
+.mini.pin:disabled { opacity: .6; }
+.pinst:empty { display: none; }
+.pinst { margin-top: 6px; }
 details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--muted); }
 details.more[open] > summary { margin-bottom: 8px; }
@@ -1073,16 +1077,51 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* Auswahlgruppen der Einsatzdaten: was zum Alarm gehört, was erst vor Ort (→ Erkundung), was entfällt (doppelt zur Lage) */
   var ALARM_GR = ['Alarmierung', 'Tageszeit', 'Ort'], DATEN_WEG = ['Stichwort', 'Einsatzart'];
   function vorOrtGruppen(cfg) { return cfg.daten.filter(function (g) { return ALARM_GR.indexOf(g[0]) < 0 && DATEN_WEG.indexOf(g[0]) < 0; }); }
+  /* Pin am Einsatzort: GPS-Standort holen, per OpenStreetMap (Nominatim, frei) in Ort, Straße und Hausnummer umwandeln */
+  function hereAdr(d, ortI, strI, st, btn) {
+    if (btn.disabled) return;
+    btn.disabled = true; st.textContent = 'Standort wird ermittelt …';
+    var done = function (msg) { btn.disabled = false; st.textContent = msg; };
+    locate().then(function (L) {
+      d.loc = { lat: L.lat, lon: L.lon, acc: L.acc, t: L.t };
+      var gps = L.lat.toFixed(5) + ', ' + L.lon.toFixed(5);
+      var fill = function (ort, str, how) {
+        if (ort) { d.f.ort = ort; ortI.value = ort; }
+        d.f.str = str || ('GPS ' + gps); strI.value = d.f.str;
+        d.diary.push({ t: nowT(), x: 'Einsatzort per Standort: ' + [d.f.str, ort].filter(Boolean).join(', ') + ' (GPS ' + gps + ')' });
+        save(); upd();
+        done(how + (L.acc ? ' Genauigkeit ca. ' + Math.round(L.acc) + ' m.' : '') + ' Bitte kurz prüfen.');
+      };
+      if (navigator.onLine === false) { fill('', '', 'Kein Internet: GPS-Koordinaten eingetragen.'); return; }
+      st.textContent = 'Adresse wird gesucht …';
+      return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=de&lat=' + L.lat.toFixed(6) + '&lon=' + L.lon.toFixed(6))
+        .then(function (r) { if (!r.ok) throw new Error(); return r.json(); })
+        .then(function (j) {
+          var a = (j && j.address) || {};
+          var place = a.city || a.town || a.village || a.municipality || a.hamlet || '';
+          var sub = a.suburb || a.city_district || a.quarter || (a.hamlet && a.hamlet !== place ? a.hamlet : '') || '';
+          var ort = place + (sub && sub !== place ? ' (' + sub + ')' : '');
+          var road = a.road || a.pedestrian || a.footway || a.path || a.track || '';
+          fill(ort, road ? road + (a.house_number ? ' ' + a.house_number : '') : '', road ? 'Adresse übernommen.' : 'Keine Straße gefunden: GPS-Koordinaten eingetragen.');
+        })
+        .catch(function () { fill('', '', 'Adresssuche nicht erreichbar: GPS-Koordinaten eingetragen.'); });
+    }).catch(function (e) { done((e && e.message) || 'Standort nicht ermittelt.'); });
+  }
   function secDaten(cfg, d) {
     var c = card('sec-daten', 'Alarm', 'Was ist los und wo? Lage antippen, Einsatzort eintragen. Alles Weitere kann später ergänzt werden.', true);
     var lb = lageBox(d); lb.classList.add('inalarm'); c.append(lb);
     var at = timeField('Alarmzeit', d.f, 'alarm');
+    var ortI = textField('Einsatzort', d.f, 'ort'); ortI.addEventListener('input', upd);
+    var strI = textField('Straße und Hausnummer', d.f, 'str', { cap: 'words', ph: 'z. B. Hauptstraße 5' }); strI.addEventListener('input', upd);
+    var pinSt = h('div', { class: 'status pinst', 'aria-live': 'polite' });
+    var pin = h('button', { type: 'button', class: 'mini pin', 'aria-label': 'Aktuellen Standort als Einsatzort eintragen' }, icon('sec-standort', 18), h('span', { text: 'Hier' }));
+    pin.onclick = function () { hereAdr(d, ortI, strI, pinSt, pin); };
     c.append(h('div', { class: 'fields', style: 'margin-top:10px' },
-      labeled('Einsatzort', (function () { var i = textField('Einsatzort', d.f, 'ort'); i.addEventListener('input', upd); return i; })()),
-      labeled('Straße und Hausnummer', (function () { var i = textField('Straße und Hausnummer', d.f, 'str', { cap: 'words', ph: 'z. B. Hauptstraße 5' }); i.addEventListener('input', upd); return i; })()),
+      labeled('Einsatzort', h('div', { class: 'tf' }, ortI, pin)),
+      labeled('Straße und Hausnummer', strI),
       labeled('Alarmzeit', at),
-      labeled('Alarmtext der Leitstelle', textField('Alarmtext der Leitstelle', d.f, 'txt', { ph: 'Meldebild laut Leitstelle' }))));
-    var more = h('details', { class: 'more' }, h('summary', { text: 'Weitere Angaben (Einsatz-Nr., Zeiten, Einsatzleiter, Melder …)' }));
+      labeled('Alarmtext der Leitstelle', textField('Alarmtext der Leitstelle', d.f, 'txt', { ph: 'Meldebild laut Leitstelle' }))), pinSt);
+    var more =h('details', { class: 'more' }, h('summary', { text: 'Weitere Angaben (Einsatz-Nr., Zeiten, Einsatzleiter, Melder …)' }));
     more.open = !!S.alarmMore;
     more.addEventListener('toggle', function () { S.alarmMore = more.open; save(); });
     more.append(h('div', { class: 'fields' },
