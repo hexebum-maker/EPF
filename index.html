@@ -473,6 +473,10 @@ body.setopen { overflow: hidden; }
 .start #sec-toolbox { border-color: var(--tool); }
 .start .sth { margin: 8px 0 0; }
 body.idle .nav, body.idle #hstr { display: none; }
+.agtsel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 10px; }
+.agtsel .agtl { flex: 1 1 100%; font-size: 14px; font-weight: 600; color: var(--muted); }
+.agtsel .chip.agt { min-height: 46px; }
+.agtsel .chip.agt:disabled { opacity: .45; }
 details.settings { flex: 1 1 100%; }
 details.settings > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; font-weight: 600; cursor: pointer; color: var(--fg); list-style: none; }
 details.settings > summary::-webkit-details-marker { display: none; }
@@ -2479,8 +2483,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       nbox, h('div', { class: 'tools' }, editBtn, nst)));
     ROLES.forEach(function (r, i) {
       var o = d.crew[r] || (d.crew[r] = {});
-      var pa = h('button', { type: 'button', class: 'pa', 'aria-pressed': !!o.pa, hidden: !(cfg.atem && i >= 3), onclick: function () { o.pa = !o.pa; pa.setAttribute('aria-pressed', !!o.pa); save(); } }, 'AGT');
-      var tf = textField(r, o, 'n', { ph: 'Name', cap: 'words', names: true });
+      var pa = h('button', { type: 'button', class: 'pa', 'aria-pressed': !!o.pa, hidden: !(cfg.atem && i >= 3), onclick: function () { o.pa = !o.pa; pa.setAttribute('aria-pressed', !!o.pa); save(); upd(); } }, 'AGT');
+      var tf = textField(r, o, 'n', { ph: 'Name', cap: 'words', names: true, upd: true });
       inputs[r] = tf;
       tf.addEventListener('focus', function () { act = r; markAct(); });
       tf.addEventListener('input', drawNames);
@@ -2672,6 +2676,17 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     verlaufRedraw = drawV; drawV();
     return c;
   }
+  /* Atemschutzgeräteträger aus der Besatzung; die zum Trupp passenden Funktionen (z. B. ATF/ATM beim Angriffstrupp) zuerst */
+  function agtCrew(d, tk) {
+    var pre = { AT: 'Angriffstrupp', WT: 'Wassertrupp', ST: 'Schlauchtrupp' }[tk] || '#';
+    var out = [], seen = {};
+    ROLES.forEach(function (r) {
+      var o = (d.crew || {})[r], n = o && String(o.n || '').trim();
+      if (!o || !o.pa || !n || seen[n.toLowerCase()]) return;
+      seen[n.toLowerCase()] = 1; out.push({ n: n, r: r, fit: r.indexOf(pre) === 0 });
+    });
+    return out.filter(function (p) { return p.fit; }).concat(out.filter(function (p) { return !p.fit; }));
+  }
   function secAtem(d) {
     var c = card('sec-atem', 'Atemschutzüberwachung', 'Je Trupp: Auftrag und erwartete Einsatzzeit, Namen, Druck und Uhrzeit beim Anlegen, Zwischenabfragen, Rückzug und Ende. Erinnert an die Rückmeldung nach 1/3 und 2/3 der erwarteten Einsatzzeit (FwDV 7) und berechnet den Rückzugsdruck. Werte und Ortsvorgaben bitte selbst prüfen.', true);
     var PERS = [['f', 'Truppführer'], ['m', 'Truppmann']];
@@ -2753,14 +2768,41 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       var plus = h('button', { type: 'button', class: 'btn ghost', onclick: function () { o.zw.push({}); save(); renderZ(); calc(); } }, '+ Zwischenabfrage hinzufügen');
       function step(n, title, kids) { return h('div', { class: 'atstep' }, h('h4', null, h('span', { class: 'sn', text: String(n) }), title), kids); }
       var atf = timeField('Anlegen Uhrzeit ' + tp[1], o, 'a');
+      /* AGT aus der Besatzung als Namensauswahl: antippen = ins nächste freie Feld, nochmal = wieder raus */
+      var nIn = {}, agtBox = h('div', { class: 'agtsel' });
+      PERS.forEach(function (pp) { nIn[pp[0]] = textField('Name ' + pp[1] + ' ' + tp[1], o, 'n' + pp[0], { cap: 'words', ph: 'Name', names: true, upd: true }); });
+      function drawAgt() {
+        var low = function (v) { return String(v || '').trim().toLowerCase(); };
+        var list = agtCrew(d, tp[0]);
+        PERS.forEach(function (pp) { if (document.activeElement !== nIn[pp[0]]) nIn[pp[0]].value = o['n' + pp[0]] || ''; });
+        agtBox.textContent = '';
+        if (!list.length) { agtBox.append(h('span', { class: 'sub', text: 'Tipp: In der Besatzung Namen eintragen und „AGT“ markieren, dann stehen sie hier zur Auswahl.' })); return; }
+        agtBox.append(h('span', { class: 'agtl', text: 'AGT aus der Besatzung:' }));
+        list.forEach(function (p) {
+          var mine = PERS.filter(function (pp) { return low(o['n' + pp[0]]) === low(p.n); })[0];
+          var other = mine ? null : TRUPPS.filter(function (t2) { var o2 = d.at[t2[0]] || {}; return t2[0] !== tp[0] && (low(o2.nf) === low(p.n) || low(o2.nm) === low(p.n)); })[0];
+          var free = PERS.filter(function (pp) { return !String(o['n' + pp[0]] || '').trim(); })[0];
+          var b = h('button', { type: 'button', class: 'chip agt', 'aria-pressed': mine ? 'true' : 'false', disabled: !mine && (other || !free) ? true : null,
+            title: other ? 'schon im ' + other[1] : '' }, p.n + (mine ? ' · ' + (mine[0] === 'f' ? 'TF' : 'TM') : other ? ' (' + other[0] + ')' : ''));
+          b.onclick = function () {
+            if (mine) o['n' + mine[0]] = '';
+            else if (free && !other) o['n' + free[0]] = p.n;
+            else return;
+            save(); upd();
+          };
+          agtBox.append(b);
+        });
+      }
+      tick.push(drawAgt); drawAgt();
       c.append(h('div', { class: 'trupp' },
         h('div', { class: 'trupp-h' }, h('b', { text: tp[1] }), el), since, alarmBox,
         step(1, 'Auftrag des Trupps', [
           h('div', { class: 'fields' }, labeled('Auftrag wählen', aufSel), labeled('Erwartete Einsatzzeit', ezSel), aufFree)]),
         step(2, 'Anlegen: Namen, Druck und Uhrzeit', [
+          agtBox,
           PERS.map(function (pp) {
             return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-              textField('Name ' + pp[1] + ' ' + tp[1], o, 'n' + pp[0], { cap: 'words', ph: 'Name', names: true }),
+              nIn[pp[0]],
               autoTime(textField('Anlegen bar ' + pp[1] + ' ' + tp[1], o, 'b' + pp[0], { cap: 'none', ph: 'bar beim Anlegen', upd: true }), o, 'a', atf));
           }),
           h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen', atf)),
@@ -4044,7 +4086,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v13 · 05.12.2026';
+  var APPVER = 'v15 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
