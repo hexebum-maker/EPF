@@ -982,6 +982,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var sel = d.c['Personen'] || (d.c['Personen'] = []);
     var pn = d.pn || (d.pn = {});
     sel.forEach(function (v) { if (persCountable(v) && !(pn[v] > 0)) pn[v] = 1; });
+    /* Angaben aus einer früheren Lage (z. B. „vermisst“ beim Wechsel Brand → TH) mit anzeigen, damit sie änderbar bleiben */
+    var keineO = opts.filter(function (o) { return /^keine/.test(o); });
+    opts = keineO.concat(sel.filter(function (v) { return opts.indexOf(v) < 0 && !/^keine/.test(v); }), opts.filter(function (o) { return keineO.indexOf(o) < 0; }));
     var chips = h('div', { class: 'chips pcnt' });
     var row = h('div', { class: 'row' }, h('div', { class: 'lab', text: 'Personen (Anzahl mit − / +)' }), chips);
     function logIt() {
