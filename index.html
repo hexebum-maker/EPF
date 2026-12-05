@@ -422,6 +422,15 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
 .hnew.armed { background: var(--accent); color: var(--accent-fg); }
 @media (max-width: 600px) { .hnew { order: 2; min-height: 40px; padding: 0 12px; font-size: 15px; } body.scrolled .hnew { display: none; } }
 .theme { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+/* Ergänzungen Web-App: Karte, Live-Wetter, Namens-Schnellauswahl */
+.mapbox iframe { display: block; width: 100%; height: 340px; border: 0; border-radius: 10px; background: var(--chip); }
+.mapph { padding: 28px 12px; text-align: center; background: var(--chip); border-radius: 10px; color: var(--muted); }
+.wxnow { display: flex; gap: 12px; align-items: center; margin-bottom: 6px; }
+.wxnow .big { font-size: 20px; font-weight: 600; }
+.wxlive { display: grid; gap: 8px; margin-bottom: 12px; }
+.crew input.act { outline: 2px solid var(--accent); outline-offset: 1px; }
+.namesel { margin: 4px 0 12px; display: grid; gap: 8px; }
+.namesel .chip.del { border-style: dashed; }
 </style>
 
 <div class="top"><div class="top-in">
@@ -1068,22 +1077,109 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     c.append(h('div', { style: 'margin-top:8px' }, cfg.daten.filter(function (g) { return g !== sw; }).map(function (g) { return chipGroup(d, g); })));
     return c;
   }
+  /* ---------- Standort und Live-Wetter (Open-Meteo, frei, ohne Schlüssel) ---------- */
+  var WXC = { 0: ['klar', 'sun'], 1: ['überwiegend klar', 'sun'], 2: ['teilweise bewölkt', 'cloud'], 3: ['bedeckt', 'cloud'], 45: ['Nebel', 'fog'], 48: ['Nebel mit Reif', 'fog'], 51: ['leichter Niesel', 'rain'], 53: ['Niesel', 'rain'], 55: ['starker Niesel', 'rain'], 56: ['gefrierender Niesel', 'snow'], 57: ['gefrierender Niesel', 'snow'], 61: ['leichter Regen', 'rain'], 63: ['Regen', 'rain'], 65: ['starker Regen', 'rain'], 66: ['gefrierender Regen', 'snow'], 67: ['gefrierender Regen', 'snow'], 71: ['leichter Schneefall', 'snow'], 73: ['Schneefall', 'snow'], 75: ['starker Schneefall', 'snow'], 77: ['Schneegriesel', 'snow'], 80: ['leichte Regenschauer', 'rain'], 81: ['Regenschauer', 'rain'], 82: ['heftige Regenschauer', 'rain'], 85: ['Schneeschauer', 'snow'], 86: ['starke Schneeschauer', 'snow'], 95: ['Gewitter', 'rain'], 96: ['Gewitter mit Hagel', 'rain'], 99: ['schweres Gewitter mit Hagel', 'rain'] };
+  function wxInfo(code, day, wind) {
+    var w = WXC[code] || ['unbekannt', 'cloud'], k = w[1];
+    var id = k === 'sun' ? (day === 0 ? 'wx-moon' : 'wx-sun') : k === 'cloud' ? (wind >= 40 ? 'wx-wind' : 'sec-wetter') : 'wx-' + k;
+    return { txt: w[0], icon: id };
+  }
+  function windDir(deg) { return deg == null ? '' : ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8]; }
+  function rnd(v) { return v == null || !isFinite(v) ? '–' : String(Math.round(v)); }
+  var LOCBUSY = null, WXBUSY = null;
+  function locate() {
+    if (LOCBUSY) return LOCBUSY;
+    LOCBUSY = new Promise(function (ok, no) {
+      if (!navigator.geolocation) { no(new Error('Standort wird von diesem Gerät nicht unterstützt.')); return; }
+      navigator.geolocation.getCurrentPosition(function (p) {
+        S.here = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, t: nowT() };
+        S.locErr = ''; save(); ok(S.here);
+      }, function (e) {
+        S.locErr = e && e.code === 1 ? 'Standortzugriff verweigert. In den Einstellungen des Handys bzw. Browsers den Standort für diese App erlauben.' : 'Standort nicht ermittelt (kein GPS-Empfang?). Nochmal versuchen.';
+        no(new Error(S.locErr));
+      }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+    }).then(function (x) { LOCBUSY = null; upd(); return x; }, function (e) { LOCBUSY = null; upd(); throw e; });
+    return LOCBUSY;
+  }
+  function wxApply() {
+    var d = S.e, w = S.wx;
+    if (!d || !w || !d.f) return;
+    if (!String(d.f.temp || '').trim() || d.f.tempAuto) { d.f.temp = rnd(w.temp); d.f.tempAuto = true; }
+  }
+  function wxLoad(force) {
+    if (WXBUSY) return WXBUSY;
+    if (!force && S.wx && Date.now() - S.wx.at < 10 * 60000) return Promise.resolve(S.wx);
+    if (navigator.onLine === false) { S.wxErr = 'Kein Internet. Das Wetter wird geladen, sobald wieder Netz da ist.'; upd(); return Promise.resolve(null); }
+    WXBUSY = locate().then(function (L) {
+      var u = 'https://api.open-meteo.com/v1/forecast?latitude=' + L.lat.toFixed(3) + '&longitude=' + L.lon.toFixed(3) +
+        '&current=temperature_2m,apparent_temperature,weather_code,is_day,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m' +
+        '&hourly=temperature_2m,weather_code,precipitation,precipitation_probability,wind_speed_10m,wind_gusts_10m,wind_direction_10m,is_day' +
+        '&forecast_days=2&timezone=auto&wind_speed_unit=kmh';
+      return fetch(u).then(function (r) { if (!r.ok) throw new Error('Wetterdienst nicht erreichbar (' + r.status + ').'); return r.json(); });
+    }).then(function (j) {
+      var c = j.current, H = j.hourly, now = c.time, next = [];
+      for (var i = 0; i < H.time.length && next.length < 3; i++) {
+        if (H.time[i] > now) next.push({ t: H.time[i].slice(11, 16), temp: H.temperature_2m[i], code: H.weather_code[i], pr: H.precipitation[i], pp: H.precipitation_probability[i], ws: H.wind_speed_10m[i], wg: H.wind_gusts_10m[i], wd: H.wind_direction_10m[i], day: H.is_day[i] });
+      }
+      S.wx = { at: Date.now(), t: now.slice(11, 16), temp: c.temperature_2m, feel: c.apparent_temperature, code: c.weather_code, day: c.is_day, pr: c.precipitation, ws: c.wind_speed_10m, wg: c.wind_gusts_10m, wd: c.wind_direction_10m, next: next };
+      S.wxErr = ''; wxApply(); save(); upd(); headWx();
+      return S.wx;
+    }).catch(function (e) { S.wxErr = (e && e.message) || 'Wetter nicht verfügbar.'; upd(); return null; })
+      .then(function (x) { WXBUSY = null; return x; });
+    return WXBUSY;
+  }
+  function wxSummary(w) {
+    var wi = wxInfo(w.code, w.day, w.ws);
+    return rnd(w.temp) + ' °C, ' + wi.txt + ', Wind ' + rnd(w.ws) + ' km/h' + (w.wd != null ? ' aus ' + windDir(w.wd) : '') + ', Böen ' + rnd(w.wg) + ' km/h';
+  }
+  function wxLive(d, note) {
+    var box = h('div', { class: 'wxlive', 'aria-live': 'polite' });
+    function draw() {
+      box.textContent = '';
+      var w = S.wx;
+      box.append(h('h4', { text: 'Wetter am Standort (automatisch)' }));
+      if (w) {
+        var wi = wxInfo(w.code, w.day, w.ws);
+        box.append(h('div', { class: 'wxnow' }, icon(wi.icon, 40), h('div', null,
+          h('div', { class: 'big', text: rnd(w.temp) + ' °C · ' + wi.txt }),
+          h('div', { class: 'sub', text: 'Gefühlt ' + rnd(w.feel) + ' °C · Wind ' + rnd(w.ws) + ' km/h' + (w.wd != null ? ' aus ' + windDir(w.wd) : '') + ' · Böen ' + rnd(w.wg) + ' km/h' + (w.pr ? ' · Niederschlag ' + w.pr + ' mm' : '') }))));
+        var maxG = Math.max.apply(null, [w.wg || 0].concat(w.next.map(function (x) { return x.wg || 0; })));
+        if (maxG >= 60) box.append(h('div', { class: 'warnline', text: 'Achtung: Sturmböen bis ' + rnd(maxG) + ' km/h. DWD-Warnungen prüfen, Gefahr durch Äste und umstürzende Bäume.' }));
+        box.append(h('h4', { text: 'Vorhersage nächste 3 Stunden' }),
+          rtable(['Uhrzeit', 'Wetter', 'Temp.', 'Niederschlag', 'Wind / Böen'], w.next.map(function (x) {
+            return [x.t + ' Uhr', wxInfo(x.code, x.day, x.ws).txt, rnd(x.temp) + ' °C', (x.pr || 0) + ' mm' + (x.pp != null ? ' (' + x.pp + ' %)' : ''), rnd(x.ws) + ' / ' + rnd(x.wg) + ' km/h ' + windDir(x.wd)];
+          })));
+      }
+      box.append(h('div', { class: 'tools' },
+        h('button', { type: 'button', class: 'btn ghost', onclick: function () { S.wxErr = ''; draw(); wxLoad(true); } }, WXBUSY ? 'Lädt …' : 'Aktualisieren'),
+        w ? h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+          var t = 'Wetter ' + w.t + ' Uhr (Standort): ' + wxSummary(w);
+          d.f.wx = (d.f.wx ? d.f.wx + '\n' : '') + t; if (note) note.value = d.f.wx; save();
+        } }, 'In Notiz übernehmen') : null,
+        h('span', { class: 'status', text: S.wxErr ? S.wxErr : w ? 'Stand ' + w.t + ' Uhr · Quelle: Open-Meteo (Wettermodelle u. a. DWD)' : 'Wetter wird geladen … (Standort freigeben)' })));
+    }
+    tick.push(draw); draw();
+    return box;
+  }
   function secWetter(cfg, d) {
     var WX = 'https://www.dwd.de/DE/wetter/';
-    var c = card('sec-wetter', 'Wetter', 'Wetter antippen, Warnlage und Wetterkarten nachschlagen.');
+    var c = card('sec-wetter', 'Wetter', 'Aktuelles Wetter und Vorhersage für die nächsten 3 Stunden am eigenen Standort (automatisch). Dazu Warnlage und Wetterkarten.');
     var wind = ext('https://www.windy.com', 'Wetterkarte und Radar (Windy)');
     function windUpd() {
-      var L = d.loc || {};
+      var L = (d.loc && d.loc.lat != null) ? d.loc : (S.here || {});
       wind.setAttribute('href', L.lat != null && L.lon != null ? 'https://www.windy.com/' + L.lat.toFixed(3) + '/' + L.lon.toFixed(3) + '?' + L.lat.toFixed(3) + ',' + L.lon.toFixed(3) + ',10' : 'https://www.windy.com');
       wind.textContent = L.lat != null ? 'Wetterkarte und Radar am Standort (Windy)' : 'Wetterkarte und Radar (Windy)';
     }
     tick.push(windUpd); windUpd();
     var note = h('textarea', { rows: '2', 'aria-label': 'Wetterlage und Warnlage Notiz', placeholder: 'z. B. Sturmwarnung DWD bis 22 Uhr, Windböen 90 km/h', oninput: function (e) { d.f.wx = e.target.value; save(); } });
     note.value = d.f.wx || '';
-    var tf = textField('Temperatur in Grad Celsius', d.f, 'temp', { ph: 'z. B. 4', cap: 'none' }); tf.setAttribute('inputmode', 'decimal');
+    var tf = textField('Temperatur in Grad Celsius', d.f, 'temp', { ph: 'z. B. 4', cap: 'none', sync: true }); tf.setAttribute('inputmode', 'decimal');
+    tf.addEventListener('input', function () { d.f.tempAuto = false; save(); });
     c.append(h('div', { class: 'wx' },
+      wxLive(d, note),
+      h('h4', { text: 'Für den Bericht' }),
       cfg.wetter ? chipGroup(d, cfg.wetter) : null,
-      labeled('Temperatur in °C (erscheint oben neben der Uhrzeit)', tf),
+      labeled('Temperatur in °C (wird automatisch eingetragen, solange du sie nicht selbst änderst)', tf),
       h('h4', { text: 'Wetterkarten' }),
       h('div', { class: 'links' }, wind,
         ext(WX.replace('/wetter/', '/leistungen/radarbild_film/radarbild_film.html'), 'DWD-Niederschlagsradar (Bild und Film)'),
@@ -1405,7 +1501,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var ov = h('div', { class: 'lsov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'QR-Code scannen' },
       video, h('div', { class: 'lsframe' }), msg, h('button', { type: 'button', class: 'btn lsx', onclick: close }, 'Abbrechen'));
     document.body.append(ov); document.addEventListener('keydown', key);
-    if (!(md && md.getUserMedia)) { msg.textContent = 'Kamera ist hier nicht verfügbar. Bitte "QR-Code fotografieren" nutzen.'; return; }
+    if (!(md && md.getUserMedia)) { msg.textContent = 'Kamera ist hier nicht verfügbar. Alternativ die Kamera-App des Handys auf den QR-Code halten.'; return; }
     md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }).then(function (s) {
       if (closed) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
       stream = s; video.srcObject = s;
@@ -1413,7 +1509,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       msg.textContent = 'QR-Code in den Rahmen halten.';
       var det = null, jsq = null, busy = false, cv = document.createElement('canvas');
       try { if ('BarcodeDetector' in window) det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { det = null; }
-      if (!det) loadQrLib().then(function (f) { jsq = f; }, function () { msg.textContent = 'QR-Bibliothek nicht verfügbar (beim ersten Mal ist Netz nötig). Bitte "QR-Code fotografieren" nutzen.'; });
+      if (!det) loadQrLib().then(function (f) { jsq = f; }, function () { msg.textContent = 'QR-Bibliothek nicht verfügbar (beim ersten Mal ist Netz nötig). Alternativ die Kamera-App des Handys auf den QR-Code halten.'; });
       function hit(txt) { if (closed) return; close(); onHit(String(txt)); }
       timer = setInterval(function () {
         if (busy || closed || video.readyState < 2 || !video.videoWidth) return;
@@ -1436,7 +1532,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     });
   }
   function rkScan(d) {
-    var r = d.rk, st = h('span', { class: 'status', 'aria-live': 'polite' }), prev = h('div'), out = h('div', { class: 'out', 'aria-live': 'polite' });
+    var r = d.rk, st = h('span', { class: 'status', 'aria-live': 'polite' }), out = h('div', { class: 'out', 'aria-live': 'polite' });
     function show() {
       out.textContent = '';
       if (!r.raw) return;
@@ -1448,18 +1544,6 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           h('div', { class: 'status', text: url }));
       } else out.append(h('div', { class: 'warnline', text: 'QR-Code gelesen, aber kein https-Link:' }), h('div', { text: r.raw }));
     }
-    function onFile(f) {
-      return shrink(f).then(function (b) {
-        setPrev(prev, b);
-        st.textContent = 'Suche QR-Code …';
-        return decodeQr(b).then(function (txt) {
-          r.raw = String(txt).slice(0, 2000); r.t = nowT(); save(); show();
-          st.textContent = 'QR-Code gelesen.';
-        }, function () {
-          st.textContent = 'Kein QR-Code erkannt. Näher, gerade und mit Licht nochmal fotografieren. Alternativ die Kamera-App des iPads auf den Code halten.';
-        });
-      });
-    }
     show();
     return h('div', { class: 'scan' },
       h('div', { class: 'tools' },
@@ -1467,14 +1551,42 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           st.textContent = '';
           liveScan(function (txt) { r.raw = txt.slice(0, 2000); r.t = nowT(); save(); show(); st.textContent = 'QR-Code gelesen.'; });
         } }, 'QR-Code live scannen') : null,
-        picker('QR-Code fotografieren', onFile, canCam(), 'environment'), picker('Foto wählen', onFile, true), st),
-      prev, out);
+        canCam() ? null : h('span', { class: 'sub', text: 'Live-Scan braucht die Kamera. Alternativ die Kamera-App des Handys auf den QR-Code halten.' }),
+        st),
+      out);
   }
   function ggBody(d) { return [h('h4', { text: 'Tafel fotografieren' }), ggScan(d)].concat(ggStatic()); }
   function rkBody(d) { return [h('h4', { text: 'Rettungskarte per QR-Code' }), rkScan(d)].concat(rkStatic()); }
   /* ---------- Standort ---------- */
   function secStandort(cfg, d) {
-    var c = card('sec-standort', 'Karte', 'Google Maps öffnen: Straße, Hausnummer und Umgebung nachsehen.');
+    var c = card('sec-standort', 'Karte', 'Google-Maps-Karte mit deinem aktuellen Standort. Braucht Netz und die Standortfreigabe.');
+    var frame = h('div', { class: 'mapbox' }), info = h('div', { class: 'status', 'aria-live': 'polite' }), shown = null;
+    var mine = h('a', { href: 'https://www.google.com/maps', target: '_blank', rel: 'noopener noreferrer', class: 'linkbtn' }, 'Standort in Google Maps öffnen');
+    var take = h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+      var L = S.here; if (!L) return;
+      d.loc = { lat: L.lat, lon: L.lon, acc: L.acc, t: L.t };
+      d.diary.push({ t: nowT(), x: 'Standort festgehalten: ' + L.lat.toFixed(5) + ', ' + L.lon.toFixed(5) });
+      save(); draw();
+    } }, 'Standort für den Bericht übernehmen');
+    function draw() {
+      var L = S.here, off = navigator.onLine === false;
+      if (!L || off) {
+        if (shown !== '') { frame.textContent = ''; frame.append(h('div', { class: 'mapph' })); shown = ''; }
+        frame.firstChild.textContent = off ? 'Kein Internet: Die Karte erscheint, sobald wieder Netz da ist.' : (S.locErr || (LOCBUSY ? 'Standort wird ermittelt …' : 'Noch kein Standort. „Standort aktualisieren“ antippen.'));
+      } else {
+        var key = L.lat.toFixed(4) + ',' + L.lon.toFixed(4);
+        if (key !== shown) {
+          shown = key; frame.textContent = '';
+          frame.append(h('iframe', { src: 'https://maps.google.com/maps?q=' + L.lat.toFixed(5) + ',' + L.lon.toFixed(5) + '&z=16&hl=de&output=embed', title: 'Karte: aktueller Standort', allowfullscreen: true, referrerpolicy: 'no-referrer-when-downgrade' }));
+        }
+        mine.setAttribute('href', 'https://www.google.com/maps/search/?api=1&query=' + L.lat.toFixed(5) + '%2C' + L.lon.toFixed(5));
+      }
+      info.textContent = L ? 'Dein Standort: ' + L.lat.toFixed(5) + ', ' + L.lon.toFixed(5) + (L.acc != null ? ' (± ' + Math.round(L.acc) + ' m)' : '') + ', Stand ' + L.t + ' Uhr' + (d.loc && d.loc.lat != null ? ' · Im Bericht: ' + d.loc.lat.toFixed(5) + ', ' + d.loc.lon.toFixed(5) + ' (' + d.loc.t + ' Uhr)' : '') : '';
+      take.hidden = !L;
+    }
+    c.append(frame, info, h('div', { class: 'tools', style: 'margin:8px 0 12px' },
+      h('button', { type: 'button', class: 'btn', onclick: function () { S.locErr = ''; locate().then(draw, draw); draw(); } }, 'Standort aktualisieren'), take, mine));
+    tick.push(draw); draw();
     var q = adr(d), kids = [ext('https://www.google.com/maps', 'Google Maps öffnen')];
     if (q) kids.push(ext('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), 'Einsatzort „' + q.slice(0, 40) + '“ in Google Maps suchen'));
     var box = h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, kids);
@@ -1930,11 +2042,50 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
   function secBesatzung(cfg, d) {
     var c = card('sec-besatzung', 'Besatzung', 'Fahrzeug HLF 10, Gruppe 1/8, neun Kräfte. Namen eintragen, Atemschutzgeräteträger (AGT) markieren. Oben am Reiter steht die Stärke: Gruppenführer / Mannschaft / AGT, zum Beispiel 1/4/2.');
+    /* Schnellauswahl: gespeicherte Namen antippen statt tippen */
+    var inputs = {}, act = null, edit = false;
+    var nbox = h('div', { class: 'chips' }), nst = h('span', { class: 'status', 'aria-live': 'polite' });
+    var editBtn = h('button', { type: 'button', class: 'btn ghost', onclick: function () { edit = !edit; editBtn.textContent = edit ? 'Fertig' : 'Namen bearbeiten'; drawNames(); } }, 'Namen bearbeiten');
+    function nm(r) { return String((d.crew[r] || {}).n || '').trim(); }
+    function markAct() { ROLES.forEach(function (r) { if (inputs[r]) inputs[r].classList.toggle('act', r === act); }); }
+    function drawNames() {
+      nbox.textContent = '';
+      var used = {};
+      ROLES.forEach(function (r) { var n = nm(r).toLowerCase(); if (n) used[n] = r; });
+      if (!S.names.length) { nbox.append(h('span', { class: 'sub', text: 'Noch keine Namen gespeichert. Jeder eingetippte Name erscheint hier und bleibt auf diesem Gerät für alle Einsätze.' })); return; }
+      S.names.slice().sort(function (a, b) { return a.localeCompare(b, 'de'); }).forEach(function (n) {
+        var u = used[n.toLowerCase()];
+        var b = h('button', { type: 'button', class: 'chip' + (edit ? ' del' : ''), 'aria-pressed': !edit && !!u, 'aria-label': edit ? n + ' aus der Liste löschen' : (u ? n + ', eingeteilt als ' + u + '. Antippen nimmt den Namen wieder heraus.' : n + ' einteilen') }, edit ? n + '  ✕' : n);
+        b.onclick = function () {
+          if (edit) { S.names = S.names.filter(function (x) { return x !== n; }); nameOpts(); save(); drawNames(); return; }
+          if (u) { d.crew[u].n = ''; inputs[u].value = ''; act = u; nst.textContent = n + ' herausgenommen.'; }
+          else {
+            var tgt = act || ROLES.filter(function (r) { return !nm(r); })[0];
+            if (!tgt) { nst.textContent = 'Alle Plätze sind besetzt. Erst einen Namen antippen, um ihn herauszunehmen, oder ein Feld antippen.'; return; }
+            (d.crew[tgt] || (d.crew[tgt] = {})).n = n; inputs[tgt].value = n; remember(n);
+            nst.textContent = n + ' → ' + tgt;
+            var rest = ROLES.slice(ROLES.indexOf(tgt) + 1).concat(ROLES.slice(0, ROLES.indexOf(tgt))).filter(function (r) { return !nm(r); });
+            act = rest[0] || null;
+          }
+          markAct(); save(); upd(); drawNames();
+        };
+        nbox.append(b);
+      });
+    }
+    c.append(h('div', { class: 'namesel' },
+      h('div', { class: 'sub', text: 'Name antippen: Er kommt in das markierte Feld (oder das nächste freie). Feld vorher antippen, um eine bestimmte Funktion zu besetzen.' }),
+      nbox, h('div', { class: 'tools' }, editBtn, nst)));
     ROLES.forEach(function (r, i) {
       var o = d.crew[r] || (d.crew[r] = {});
       var pa = h('button', { type: 'button', class: 'pa', 'aria-pressed': !!o.pa, hidden: !(cfg.atem && i >= 3), onclick: function () { o.pa = !o.pa; pa.setAttribute('aria-pressed', !!o.pa); save(); } }, 'AGT');
-      c.append(h('div', { class: 'line crew' }, h('div', { class: 'role', text: r }), textField(r, o, 'n', { ph: 'Name', cap: 'words', names: true }), pa));
+      var tf = textField(r, o, 'n', { ph: 'Name', cap: 'words', names: true });
+      inputs[r] = tf;
+      tf.addEventListener('focus', function () { act = r; markAct(); });
+      tf.addEventListener('input', drawNames);
+      tf.addEventListener('blur', function () { setTimeout(drawNames, 0); });
+      c.append(h('div', { class: 'line crew' }, h('div', { class: 'role', text: r }), tf, pa));
     });
+    drawNames();
     return c;
   }
   function secAblauf(cfg, d) {
@@ -3182,6 +3333,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* ---------- Aufbau ---------- */
   function render() {
     var cfg = CFG[S.mode], d = D(), app = document.getElementById('app');
+    wxApply();
     tick = []; REFS = []; smpHooks = []; MEDIA_VIEWS = []; listHooks = []; app.textContent = '';
     var lay = layout(d), n0 = 0, SECS = [], flowTxt = [];
     var FL = PHASES.map(function (g) { return [g[0], g[1].filter(function (x) { return lay.main.indexOf(x) >= 0; }).map(function (x) { return [x, NAVT[x]]; })]; }).filter(function (g) { return g[1].length; });
@@ -3193,7 +3345,6 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       g[1].forEach(function (x) { n0++; NUM[x[0]] = n0; PHASE[x[0]] = g[0]; SECS.push([x[0], x[1], n0]); });
       flowTxt.push(first + (n0 > first ? '–' + n0 : '') + ' ' + g[0]);
     });
-    app.append(lageBox(d));
     app.append(h('div', { class: 'accbar' },
       h('span', { text: 'Bereiche antippen zum Auf- und Zuklappen.' }),
       h('span', { class: 'flow', text: 'Ablauf: ' + flowTxt.join('  ›  ') }),
@@ -3207,6 +3358,11 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       })()));
     var BUILD = { 'sec-taktik': secTaktik, 'sec-atem': function (c2, d2) { return secAtem(d2); }, 'sec-rettung': secRettung, 'sec-gefahrgut': secGefahrgut, 'sec-standort': secStandort, 'sec-wetter': secWetter, 'sec-daten': secDaten, 'sec-besatzung': secBesatzung, 'sec-toolbox': secToolbox, 'sec-nachf': secNachf, 'sec-gefahr': secGefahr, 'sec-matrix': secMatrix, 'sec-lage': secLage, 'sec-ablauf': secAblauf, 'sec-beachten': secBeachten, 'sec-tagebuch': secTagebuch, 'sec-medien': secMedien, 'sec-funk': secFunk, 'sec-verbrauch': secVerbrauch, 'sec-abschluss': secAbschluss };
     SECS.forEach(function (x) { app.append(BUILD[x[0]](cfg, d)); });
+    /* Einsatzlage direkt nach „Besatzung“ (sonst vor dem ersten Bereich) */
+    (function () {
+      var lb = lageBox(d), bz = document.getElementById('sec-besatzung'), first = app.querySelector('.accbar');
+      if (bz && bz.parentNode === app) bz.after(lb); else if (first) first.after(lb); else app.prepend(lb);
+    })();
     var JL = { 'sec-taktik': 'Weiter: Taktik und Vorgehen', 'sec-matrix': 'Weiter: Gefahrenmatrix ausfüllen', 'sec-lage': 'Weiter: erste Lagemeldung absetzen', 'sec-ablauf': 'Weiter: Abarbeitung' };
     [['sec-gefahr', ['sec-taktik', 'sec-matrix', 'sec-lage']], ['sec-taktik', ['sec-matrix', 'sec-lage']], ['sec-matrix', ['sec-lage']], ['sec-lage', ['sec-ablauf']]].forEach(function (j) {
       var from = document.getElementById(j[0]); if (!from || from.parentNode !== app) return;
@@ -3227,6 +3383,15 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   function headWx() {
     var b = document.getElementById('hwx'), cfg = CFG[S.mode], d = S.e;
     if (!b || !cfg) return;
+    var w = S.wx && Date.now() - S.wx.at < 3 * 3600000 ? S.wx : null;
+    if (w) {
+      var wi = wxInfo(w.code, w.day, w.ws);
+      b.textContent = '';
+      b.append(icon(wi.icon, 22), h('span', { text: rnd(w.temp) + ' °C' }));
+      b.setAttribute('aria-label', 'Wetter am Standort: ' + wi.txt + ', ' + rnd(w.temp) + ' Grad, Stand ' + w.t + ' Uhr. Antippen für Details und Vorhersage.');
+      b.title = 'Wetter am Standort, Stand ' + w.t + ' Uhr: ' + wxSummary(w);
+      return;
+    }
     var ch = (d && cfg.wetter && d.c[cfg.wetter[0]]) || [], night = ((d && d.c['Tageszeit']) || []).indexOf('Nacht') >= 0, has = function (re) { return ch.some(function (x) { return re.test(x); }); };
     var id = has(/Schnee|Eis/) ? 'wx-snow' : has(/Regen|nass/) ? 'wx-rain' : has(/Nebel/) ? 'wx-fog' : has(/Wind/) ? 'wx-wind' : has(/trocken/) ? (night ? 'wx-moon' : 'wx-sun') : (night ? 'wx-moon' : 'sec-wetter');
     var t = d && d.f && String(d.f.temp || '').trim();
@@ -3280,6 +3445,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     Promise.resolve(x.limits ? x.limits() : null).then(function (l) { SMPIMG = !!(l && l.images); smpRefresh(); }, function () { SMPIMG = false; smpRefresh(); });
   });
   setInterval(function () { clock(); upd(); topH(); }, 15000);
+  /* Wetter und Standort automatisch: beim Start, alle 10 Minuten und sobald wieder Netz da ist */
+  wxLoad();
+  setInterval(function () { wxLoad(); }, 10 * 60000);
+  window.addEventListener('online', function () { wxLoad(true); });
 })();
 </script>
 
