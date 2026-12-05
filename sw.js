@@ -1,5 +1,5 @@
-﻿/* EPF â€“ Service Worker: App offline verfÃ¼gbar machen.
-   Bei jeder Ã„nderung an der App VERSION hochzÃ¤hlen, damit Handys die neue Fassung Ã¼bernehmen. */
+﻿/* EPF – Service Worker: App offline verfügbar machen.
+   Bei jeder Änderung an der App VERSION hochzählen, damit Handys die neue Fassung übernehmen. */
 var VERSION = 'epf-v3';
 var CORE = [
   './',
@@ -14,13 +14,13 @@ var EXTRA = [
   'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap',
   'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'
 ];
-/* Fremde Adressen, die zwischengespeichert werden dÃ¼rfen (Schriften, QR-Leser) */
+/* Fremde Adressen, die zwischengespeichert werden dürfen (Schriften, QR-Leser) */
 var CACHE_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
     return c.addAll(CORE).then(function () {
-      /* Zusatzdateien: Fehler hier dÃ¼rfen die Installation nicht verhindern */
+      /* Zusatzdateien: Fehler hier dürfen die Installation nicht verhindern */
       return Promise.all(EXTRA.map(function (u) { return c.add(u).catch(function () {}); }));
     });
   }).then(function () { return self.skipWaiting(); }));
