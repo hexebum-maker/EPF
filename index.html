@@ -473,6 +473,55 @@ body.setopen { overflow: hidden; }
 .start #sec-toolbox { border-color: var(--tool); }
 .start .sth { margin: 8px 0 0; }
 body.idle .nav, body.idle #hstr { display: none; }
+.wxmapbox { display: grid; gap: 8px; margin: 10px 0 14px; }
+.wxmapbox h4 { margin: 0; }
+.wxmap { height: 340px; border-radius: 12px; border: 1px solid var(--line); background: var(--chip); overflow: hidden; z-index: 0; }
+.wxseg { width: 100%; }
+.wxseg button { flex: 1; }
+.wxctl { display: flex; align-items: center; gap: 10px; }
+.wxctl[hidden], .wxleg[hidden] { display: none; }
+.wxctl input[type=range] { flex: 1; accent-color: var(--accent); min-height: 44px; }
+.wxplay { width: 48px; height: 48px; border-radius: 12px; border: 2px solid var(--accent); background: var(--surface); color: var(--accent); font-size: 18px; flex: none; }
+.wxtl { min-width: 120px; text-align: right; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wxleg { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--muted); }
+.wxleg i { width: 26px; height: 10px; border-radius: 2px; display: inline-block; }
+.wxleg span { margin: 0 4px; }
+.wxarr { background: none; border: 0; text-align: center; }
+.wxarr b { display: block; margin-top: -4px; font: 700 12px/1 system-ui, sans-serif; color: #111; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.leaflet-container { font: 13px/1.4 var(--font-b); }
+@media (max-width: 600px) { .wxmap { height: 300px; } .wxtl { min-width: 0; font-size: 13px; } }
+.attabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.attab { min-height: 46px; padding: 0 14px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 10px; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; }
+.attab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.attab.warn { border: 2px solid var(--warn); }
+.attab.over { border: 2px solid var(--accent); animation: hblink 1.6s ease-in-out infinite; }
+.attab.add { border-style: dashed; color: var(--accent); font-weight: 600; }
+.atmenu { margin-bottom: 10px; }
+.atmenu[hidden] { display: none; }
+.trupp[hidden] { display: none; }
+.atrow.nm { grid-template-columns: 120px minmax(0, 1fr); }
+.whrow { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 6px 0; }
+.whcol { display: grid; justify-items: center; gap: 4px; min-width: 120px; }
+.whcol > b { font-size: 14px; }
+.wh { position: relative; width: 112px; height: 132px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.whs { height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; outline: none; }
+.whs::-webkit-scrollbar { display: none; }
+.whs:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.whp { height: 44px; }
+.whi { height: 44px; display: flex; align-items: center; justify-content: center; scroll-snap-align: center; font-size: 20px; color: var(--muted); font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; }
+.whi.sel { font-size: 28px; font-weight: 700; color: var(--muted); }
+.wh.set .whi.sel, .wh.live .whi.sel { color: var(--fg); }
+.wh.live .whband { border-color: var(--accent); }
+.whband { position: absolute; left: 4px; right: 4px; top: 44px; height: 44px; border-top: 2px solid var(--line); border-bottom: 2px solid var(--line); pointer-events: none; }
+.wh.set .whband { border-color: var(--accent); }
+.whu { position: absolute; right: 6px; top: 58px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.whst { font-size: 13px; color: var(--muted); }
+.whst.on { color: var(--accent); font-weight: 600; }
+.whclr[hidden] { display: none; }
+.zwl { display: grid; gap: 6px; margin-bottom: 8px; }
+.zwr { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto 48px; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 4px 4px 4px 10px; background: var(--surface); }
+.zwr b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.zwn { font-weight: 700; color: var(--muted); }
 .agtsel { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 2px 0 10px; }
 .agtsel .agtl { flex: 1 1 100%; font-size: 14px; font-weight: 600; color: var(--muted); }
 .agtsel .chip.agt { min-height: 46px; }
@@ -689,14 +738,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       else if (r.m >= t1 && !done(t1)) r.due = '1/3-Rückmeldung fällig';
       r.next = r.m < t1 ? '1/3-Rückmeldung um ' + tFmt(a + t1) : r.m < t2 ? '2/3-Rückmeldung um ' + tFmt(a + t2) : r.m < r.ez ? 'erwartetes Ende um ' + tFmt(a + r.ez) : '';
     }
-    [['f', 'Truppführer'], ['m', 'Truppmann']].forEach(function (pp) {
-      var b = nNum(o['b' + pp[0]]), hw = nNum(o['h' + pp[0]]);
-      if (b != null && hw != null && hw < b) {
-        var rz = 2 * (b - hw); r.rz[pp[0]] = rz;
-        var last = null; (o.zw || []).forEach(function (z) { var v = nNum(z[pp[0]]); if (v != null) last = v; });
-        if (r.run && last != null && last <= rz) r.rzHit.push(pp[1]);
+    /* Rückzugsdruck: doppelter Verbrauch bis zum Einsatzziel, vom höheren Anlegedruck gerechnet (sicherer); verglichen mit dem niedrigsten Druck der letzten Abfrage */
+    var bs = [nNum(o.bf), nNum(o.bm)].filter(function (x) { return x != null; }), hw = atZiel(o);
+    if (bs.length && hw != null) {
+      var bmax = Math.max.apply(null, bs);
+      if (hw < bmax) {
+        r.rzv = 2 * (bmax - hw);
+        var last = null; (o.zw || []).forEach(function (z) { var v = zwP(z); if (v != null) last = v; });
+        if (r.run && last != null && last <= r.rzv) r.rzHit.push('Trupp');
       }
-    });
+    }
     return r;
   }
   function atAlerts(d) {
@@ -1404,6 +1455,127 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     tick.push(draw); draw();
     return box;
   }
+  /* ---------- Live-Wetterkarte: OpenStreetMap + Regenradar (RainViewer, letzte 2 Stunden als Schleife) + Windpfeile (Open-Meteo) ---------- */
+  var LEAF = null;
+  function leafLoad() {
+    if (window.L && window.L.map) return Promise.resolve(window.L);
+    if (LEAF) return LEAF;
+    LEAF = new Promise(function (ok, no) {
+      var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'; document.head.append(css);
+      var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+      s.onload = function () { ok(window.L); };
+      s.onerror = function () { LEAF = null; s.remove(); no(new Error('Karte konnte nicht geladen werden (kein Internet?).')); };
+      document.head.append(s);
+    });
+    return LEAF;
+  }
+  function wxMap(d) {
+    var mapEl = h('div', { class: 'wxmap', role: 'region', 'aria-label': 'Live-Wetterkarte' });
+    var st = h('div', { class: 'status', 'aria-live': 'polite', text: 'Karte wird geladen, sobald der Bereich offen ist (braucht Internet).' });
+    var lay = S.wxLayer === 'wind' ? 'wind' : 'rain';
+    var bR = h('button', { type: 'button', 'aria-pressed': lay === 'rain' ? 'true' : 'false' }, 'Regenradar');
+    var bW = h('button', { type: 'button', 'aria-pressed': lay === 'wind' ? 'true' : 'false' }, 'Wind');
+    var play = h('button', { type: 'button', class: 'wxplay', 'aria-label': 'Animation anhalten' }, '❚❚');
+    var rng = h('input', { type: 'range', min: '0', max: '0', value: '0', step: '1', 'aria-label': 'Zeitpunkt des Radarbilds' });
+    var tl = h('span', { class: 'wxtl', text: '' });
+    var ctl = h('div', { class: 'wxctl' }, play, rng, tl);
+    var leg = h('div', { class: 'wxleg' }, h('span', { text: 'leicht' }), h('i', { style: 'background:#88ddee' }), h('i', { style: 'background:#0099cc' }), h('i', { style: 'background:#ffee00' }), h('i', { style: 'background:#ff4400' }), h('i', { style: 'background:#c10000' }), h('span', { text: 'stark' }));
+    var blitz = ext('https://map.blitzortung.org/', 'Blitze live (Blitzortung.org)');
+    var box = h('div', { class: 'wxmapbox' }, h('h4', { text: 'Live-Karte' }), h('div', { class: 'seg wxseg', role: 'group', 'aria-label': 'Kartenebene' }, bR, bW), mapEl, ctl, leg, st, h('div', { class: 'links' }, blitz));
+    var map = null, frames = [], layers = [], cur = 0, timer = null, running = true, windG = null, windT = null, started = false;
+    function where() { var p = (d.loc && d.loc.lat != null) ? d.loc : S.here; return p && p.lat != null ? p : null; }
+    function blitzUpd() { var p = where(); blitz.setAttribute('href', p ? 'https://map.blitzortung.org/#9/' + p.lat.toFixed(3) + '/' + p.lon.toFixed(3) : 'https://map.blitzortung.org/'); }
+    function fmt(ts) { var t = new Date(ts * 1000), m = Math.round((Date.now() - t.getTime()) / 60000); return pad(t.getHours()) + ':' + pad(t.getMinutes()) + (m > 2 ? ' (vor ' + m + ' min)' : ' (aktuell)'); }
+    function show(i) {
+      if (!layers.length) return;
+      cur = (i + layers.length) % layers.length;
+      layers.forEach(function (l, j) { l.setOpacity(j === cur && lay === 'rain' ? 0.7 : 0); });
+      rng.value = String(cur); tl.textContent = fmt(frames[cur].time);
+    }
+    function loop() {
+      clearTimeout(timer); timer = null;
+      if (!box.isConnected) { stop(); return; }
+      if (running && lay === 'rain' && layers.length) { show(cur + 1); timer = setTimeout(loop, cur === layers.length - 1 ? 1800 : 600); }
+    }
+    function stop() { clearTimeout(timer); timer = null; clearTimeout(windT); if (map) { try { map.remove(); } catch (e) { /* schon weg */ } map = null; } }
+    function setLay(x) {
+      lay = x; S.wxLayer = x; save();
+      bR.setAttribute('aria-pressed', x === 'rain' ? 'true' : 'false'); bW.setAttribute('aria-pressed', x === 'wind' ? 'true' : 'false');
+      ctl.hidden = leg.hidden = x !== 'rain';
+      if (!map) return;
+      if (x === 'wind') { show(cur); clearTimeout(timer); timer = null; if (windG) windG.addTo(map); windLoad(); }
+      else { if (windG) map.removeLayer(windG); show(cur); loop(); }
+    }
+    bR.onclick = function () { setLay('rain'); };
+    bW.onclick = function () { setLay('wind'); };
+    play.onclick = function () { running = !running; play.textContent = running ? '❚❚' : '▶'; play.setAttribute('aria-label', running ? 'Animation anhalten' : 'Animation abspielen'); if (running) loop(); else clearTimeout(timer); timer = null; };
+    rng.addEventListener('input', function () { running = false; play.textContent = '▶'; play.setAttribute('aria-label', 'Animation abspielen'); clearTimeout(timer); timer = null; show(+rng.value); });
+    function radarLoad() {
+      return fetch('https://api.rainviewer.com/public/weather-maps.json').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (j) {
+        if (!map) return;
+        frames = ((j.radar && j.radar.past) || []).concat((j.radar && j.radar.nowcast) || []);
+        layers.forEach(function (l) { map.removeLayer(l); });
+        layers = frames.map(function (f) {
+          return window.L.tileLayer(j.host + f.path + '/256/{z}/{x}/{y}/2/1_1.png', { opacity: 0, maxNativeZoom: 7, maxZoom: 18, zIndex: 5, attribution: '<a href="https://www.rainviewer.com" target="_blank" rel="noopener">RainViewer</a>' }).addTo(map);
+        });
+        rng.max = String(Math.max(0, layers.length - 1)); cur = layers.length - 1; show(cur);
+        st.textContent = 'Regenradar der letzten 2 Stunden (Quelle: RainViewer). Grob aufgelöst, für die Zugrichtung von Schauern gedacht.';
+        if (lay === 'rain') setTimeout(loop, 1200);
+      }).catch(function () { st.textContent = 'Regenradar gerade nicht abrufbar.'; });
+    }
+    function windLoad() {
+      if (!map || lay !== 'wind') return;
+      var c = map.getCenter(), b = map.getBounds(), la = [], lo = [], N = 5;
+      var dla = (b.getNorth() - b.getSouth()) / (N + 1), dlo = (b.getEast() - b.getWest()) / (N + 1);
+      for (var i = 1; i <= N; i++) for (var k = 1; k <= N; k++) { la.push((b.getSouth() + dla * i).toFixed(3)); lo.push((b.getWest() + dlo * k).toFixed(3)); }
+      st.textContent = 'Wind wird geladen …';
+      fetch('https://api.open-meteo.com/v1/forecast?latitude=' + la.join(',') + '&longitude=' + lo.join(',') + '&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh').then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (j) {
+        if (!map) return;
+        var arr = Array.isArray(j) ? j : [j];
+        if (windG) map.removeLayer(windG);
+        windG = window.L.layerGroup();
+        arr.forEach(function (p, i) {
+          var cc = p.current || {}; if (cc.wind_direction_10m == null) return;
+          var ws = Math.round(cc.wind_speed_10m), col = ws >= 60 ? '#c10000' : ws >= 40 ? '#ff6a00' : ws >= 20 ? '#e0b000' : '#1f8fd6';
+          var svg = '<svg viewBox="-20 -20 40 40" width="40" height="40" style="transform:rotate(' + Math.round(cc.wind_direction_10m + 180) + 'deg)"><path d="M0 14 V-12 M-7 -4 L0 -13 L7 -4" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M0 14 V-12 M-7 -4 L0 -13 L7 -4" stroke="' + col + '" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          window.L.marker([+la[i], +lo[i]], { interactive: false, keyboard: false, icon: window.L.divIcon({ className: 'wxarr', html: svg + '<b>' + ws + '</b>', iconSize: [40, 54], iconAnchor: [20, 20] }) }).addTo(windG);
+        });
+        if (lay === 'wind') windG.addTo(map);
+        st.textContent = 'Wind in 10 m Höhe, Pfeil zeigt die Zugrichtung, Zahl in km/h (Quelle: Open-Meteo). Verschieben lädt neu.';
+      }).catch(function () { st.textContent = 'Winddaten gerade nicht abrufbar.'; });
+    }
+    function init() {
+      started = true;
+      if (navigator.onLine === false) { st.textContent = 'Kein Internet: Die Live-Karte braucht Netz.'; started = false; return; }
+      st.textContent = 'Karte wird geladen …';
+      var go = function (p) {
+        leafLoad().then(function (Lf) {
+          if (!box.isConnected || map) return;
+          var c = p ? [p.lat, p.lon] : [50.92, 11.86];
+          map = Lf.map(mapEl, { zoomControl: true, attributionControl: true }).setView(c, p ? 9 : 8);
+          Lf.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map);
+          if (p) {
+            Lf.circleMarker(c, { radius: 9, color: '#ffffff', weight: 3, fillColor: '#e0262b', fillOpacity: 1 }).addTo(map).bindTooltip(d.loc && d.loc.lat != null ? 'Einsatzstelle' : 'Eigener Standort');
+            if (S.here && d.loc && d.loc.lat != null && (Math.abs(S.here.lat - d.loc.lat) > 0.002 || Math.abs(S.here.lon - d.loc.lon) > 0.002)) Lf.circleMarker([S.here.lat, S.here.lon], { radius: 6, color: '#ffffff', weight: 2, fillColor: '#1f6fd6', fillOpacity: 1 }).addTo(map).bindTooltip('Eigener Standort');
+          }
+          map.on('moveend', function () { clearTimeout(windT); if (lay === 'wind') windT = setTimeout(windLoad, 700); });
+          radarLoad(); setLay(lay);
+          if (!p) st.textContent = 'Kein Standort: Karte zeigt die Region. Standort freigeben für die Einsatzstelle.';
+        }, function (e) { st.textContent = e.message; started = false; });
+      };
+      var p = where();
+      if (p) go(p); else locate().then(go, function () { go(null); });
+    }
+    /* Erst laden, wenn der Bereich sichtbar ist; beim Wieder-Aufklappen Größe neu berechnen */
+    tick.push(function () {
+      blitzUpd();
+      if (!box.isConnected || !mapEl.offsetHeight) return;
+      if (!started) init(); else if (map) { map.invalidateSize(); if (lay === 'rain' && running && layers.length && !timer) loop(); }
+    });
+    ctl.hidden = leg.hidden = lay !== 'rain';
+    blitzUpd();
+    return box;
+  }
   function secWetter(cfg, d) {
     var WX = 'https://www.dwd.de/DE/wetter/';
     var c = card('sec-wetter', 'Wetter', 'Aktuelles Wetter und Vorhersage für die nächsten 3 Stunden am eigenen Standort (automatisch). Dazu Warnlage und Wetterkarten.');
@@ -1420,6 +1592,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     tf.addEventListener('input', function () { d.f.tempAuto = false; save(); });
     c.append(h('div', { class: 'wx' },
       wxLive(d, note),
+      wxMap(d),
       h('h4', { text: 'Für den Bericht' }),
       cfg.wetter ? chipGroup(d, cfg.wetter) : null,
       labeled('Temperatur in °C (wird automatisch eingetragen, solange du sie nicht selbst änderst)', tf),
@@ -2687,25 +2860,105 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     });
     return out.filter(function (p) { return p.fit; }).concat(out.filter(function (p) { return !p.fit; }));
   }
+  /* Druck-Rad: 0–320 bar in 10er-Schritten, startet bei 300. Ein Wert gilt erst, wenn das Rad gedreht oder die Mitte angetippt wurde. */
+  var WHV = []; for (var wv = 320; wv >= 0; wv -= 10) WHV.push(wv);
+  function wheel(label, get, set, start) {
+    var IH = 44;
+    var sc = h('div', { class: 'whs', role: 'listbox', 'aria-label': label, tabindex: '0' });
+    sc.append(h('div', { class: 'whp' }));
+    var its = WHV.map(function (v) { var it = h('div', { class: 'whi', role: 'option', text: String(v) }); sc.append(it); return it; });
+    sc.append(h('div', { class: 'whp' }));
+    var box = h('div', { class: 'wh' }, sc, h('div', { class: 'whband', 'aria-hidden': 'true' }), h('span', { class: 'whu', 'aria-hidden': 'true', text: 'bar' }));
+    var busy = false, tmr = null, want = -1;
+    function startIdx() { var v = get(); if (v == null || v === '') v = typeof start === 'function' ? start() : start; var k = WHV.indexOf(+v); return k < 0 ? WHV.indexOf(300) : k; }
+    function idx() { return Math.max(0, Math.min(WHV.length - 1, Math.round(sc.scrollTop / IH))); }
+    function paint() {
+      var k = idx(), cur = get();
+      its.forEach(function (it, j) { it.classList.toggle('sel', j === k); it.setAttribute('aria-selected', j === k ? 'true' : 'false'); });
+      box.classList.toggle('set', cur != null && cur !== '' && +cur === WHV[k]);
+    }
+    function commit() { busy = false; want = idx(); set(WHV[want]); paint(); }
+    ['pointerdown', 'touchstart', 'wheel'].forEach(function (ev) { sc.addEventListener(ev, function () { busy = true; }, { passive: true }); });
+    sc.addEventListener('scroll', function () { paint(); if (!busy) return; clearTimeout(tmr); tmr = setTimeout(commit, 220); }, { passive: true });
+    its.forEach(function (it, j) { it.addEventListener('click', function () { if (j === idx()) { clearTimeout(tmr); commit(); } else { busy = true; sc.scrollTo({ top: j * IH, behavior: 'smooth' }); } }); });
+    sc.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); busy = true; sc.scrollTop += e.key === 'ArrowDown' ? IH : -IH; }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); clearTimeout(tmr); commit(); }
+    });
+    /* Position nachziehen, sobald das Rad sichtbar ist (eingeklappte Bereiche und Reiter haben keine Höhe) */
+    box.sync = function () {
+      if (busy || !sc.clientHeight) return;
+      if (want < 0) want = startIdx();
+      var v = get(); if (v != null && v !== '' && WHV.indexOf(+v) >= 0) want = WHV.indexOf(+v);
+      if (idx() !== want || Math.abs(sc.scrollTop - want * IH) > 2) sc.scrollTop = want * IH;
+      paint();
+    };
+    box.reset = function () { want = startIdx(); box.sync(); };
+    box.value = function () { return WHV[idx()]; };
+    tick.push(box.sync);
+    requestAnimationFrame(box.sync);
+    return box;
+  }
+  /* Ein Druckwert mit Rad, Beschriftung und „leeren“ */
+  function pCol(label, obj, key, after) {
+    var clr = h('button', { type: 'button', class: 'mini whclr', onclick: function () { obj[key] = ''; save(); w.reset(); upd(); } }, 'leeren');
+    var w = wheel(label, function () { return obj[key]; }, function (v) { obj[key] = String(v); save(); if (after) after(v); upd(); }, 300);
+    var st = h('span', { class: 'whst' });
+    tick.push(function () { var on = obj[key] != null && obj[key] !== ''; clr.hidden = !on; st.textContent = on ? obj[key] + ' bar eingetragen' : 'noch nicht eingetragen'; st.classList.toggle('on', on); });
+    return h('div', { class: 'whcol' }, h('b', { text: label }), w, st, clr);
+  }
+  /* Niedrigster Druck einer Zwischenabfrage (ältere Einträge hatten je einen Wert für Truppführer und Truppmann) */
+  function zwP(z) { var p = nNum(z && z.p); if (p != null) return p; var a = [nNum(z && z.f), nNum(z && z.m)].filter(function (x) { return x != null; }); return a.length ? Math.min.apply(null, a) : null; }
+  function atZiel(o) { var p = nNum(o.h); if (p != null) return p; var a = [nNum(o.hf), nNum(o.hm)].filter(function (x) { return x != null; }); return a.length ? Math.min.apply(null, a) : null; }
+  function atUsed(o) { return !!o && (['a', 'r', 'e', 'ax', 'nf', 'nm', 'bf', 'bm', 'ef', 'em', 'hf', 'hm', 'h', 'auf'].some(function (k) { return o[k]; }) || (o.zw || []).some(function (z) { return z.t || zwP(z) != null; })); }
+  var atTabHook = null;
   function secAtem(d) {
-    var c = card('sec-atem', 'Atemschutzüberwachung', 'Je Trupp: Auftrag und erwartete Einsatzzeit, Namen, Druck und Uhrzeit beim Anlegen, Zwischenabfragen, Rückzug und Ende. Erinnert an die Rückmeldung nach 1/3 und 2/3 der erwarteten Einsatzzeit (FwDV 7) und berechnet den Rückzugsdruck. Werte und Ortsvorgaben bitte selbst prüfen.', true);
+    var c = card('sec-atem', 'Atemschutzüberwachung', 'Je Trupp ein Reiter, weitere Trupps über „+ Trupp“. Druck mit dem Rad einstellen (0–320 bar). Nach dem Anlegen zählt nur noch der niedrigste Druck im Trupp. Erinnert an die Rückmeldung nach 1/3 und 2/3 der erwarteten Einsatzzeit (FwDV 7) und berechnet den Rückzugsdruck. Werte und Ortsvorgaben bitte selbst prüfen.', true);
     var PERS = [['f', 'Truppführer'], ['m', 'Truppmann']];
     var AT_AUFG = S.mode === 'thl'
       ? ['Menschenrettung', 'Technische Rettung', 'Brandschutz', 'Erkundung', 'Absicherung', 'Gefahrstoff', 'Sicherheitstrupp', 'Sonstiges']
       : ['Menschenrettung', 'Brandbekämpfung', 'Innenangriff', 'Erkundung', 'Riegelstellung', 'Wasserversorgung', 'Sicherheitstrupp', 'Sonstiges'];
     var mins = tMin, diff = tDiff, num = nNum;
-    TRUPPS.forEach(function (tp) {
+    if (!Array.isArray(d.atOn)) d.atOn = [];
+    var tabs = h('div', { class: 'attabs', role: 'tablist', 'aria-label': 'Trupps' }), menu = h('div', { class: 'chips atmenu', hidden: true }), paneBox = h('div'), panes = {};
+    function shown() { return TRUPPS.filter(function (tp) { return tp[0] === 'AT' || d.atOn.indexOf(tp[0]) >= 0 || atUsed(d.at[tp[0]]); }); }
+    function drawTabs() {
+      var sh = shown();
+      if (!sh.some(function (tp) { return tp[0] === d.atTab; })) d.atTab = sh[0][0];
+      tabs.textContent = '';
+      sh.forEach(function (tp) {
+        var o = d.at[tp[0]] || {}, s = atStatus(o);
+        var cls = 'attab' + (s.run && (s.over || s.rzHit.length) ? ' over' : s.run && s.due ? ' warn' : '') + (s.run ? ' run' : '') + (!s.run && o.e ? ' done' : '');
+        tabs.append(h('button', { type: 'button', role: 'tab', class: cls, title: tp[1], 'aria-label': tp[1] + (o.a ? ', ' + s.m + ' Minuten' : ''), 'aria-selected': d.atTab === tp[0] ? 'true' : 'false', onclick: function () { d.atTab = tp[0]; menu.hidden = true; save(); showPane(); } },
+          tp[0] + (o.a ? ' · ' + s.m + ' min' : '') + (!s.run && o.e ? ' ✓' : '')));
+      });
+      var rest = TRUPPS.filter(function (tp) { return !sh.some(function (x) { return x[0] === tp[0]; }); });
+      if (rest.length) tabs.append(h('button', { type: 'button', class: 'attab add', 'aria-expanded': menu.hidden ? 'false' : 'true', onclick: function () { menu.hidden = !menu.hidden; drawTabs(); } }, '+ Trupp'));
+      menu.textContent = '';
+      rest.forEach(function (tp) { menu.append(h('button', { type: 'button', class: 'chip', onclick: function () { d.atOn.push(tp[0]); d.atTab = tp[0]; menu.hidden = true; save(); build(tp); showPane(); } }, tp[1])); });
+    }
+    function showPane() { Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== d.atTab; }); drawTabs(); upd(); }
+    atTabHook = function (k) { if (d.atOn.indexOf(k) < 0 && k !== 'AT') d.atOn.push(k); if (!panes[k]) { var tp = TRUPPS.filter(function (x) { return x[0] === k; })[0]; if (tp) build(tp); } d.atTab = k; showPane(); };
+    tick.push(drawTabs);
+    function build(tp) {
+      if (panes[tp[0]]) return;
       var o = d.at[tp[0]] || (d.at[tp[0]] = {});
+      /* Ältere Daten übernehmen: Zwischenabfragen und Einsatzziel nur noch mit dem niedrigsten Druck */
       if (!Array.isArray(o.zw)) { o.zw = []; if (o.k || o.kf || o.km) o.zw.push({ t: o.k || '', f: o.kf || '', m: o.km || '' }); }
-      if (!o.zw.length) o.zw.push({});
-      var el = h('div', { class: 'el', text: '' }), since = h('div', { class: 'atinfo' }), alarmBox = h('div', { class: 'atalarm', role: 'alert', hidden: true }), rzBox = h('div', { class: 'atres rzb' }), resBox = h('div'), zbox = h('div'), resHint = h('div', { class: 'atres', text: 'Erscheint, sobald Druckwerte eingetragen sind.' });
+      o.zw = o.zw.filter(function (z) { return z && (z.t || zwP(z) != null); });
+      o.zw.forEach(function (z) { if (z.p == null) { var p = zwP(z); if (p != null) z.p = String(p); } });
+      if (o.h == null) { var hz = atZiel(o); if (hz != null) o.h = String(hz); }
+      var el = h('div', { class: 'el', text: '' }), since = h('div', { class: 'atinfo' }), alarmBox = h('div', { class: 'atalarm', role: 'alert', hidden: true }), rzBox = h('div', { class: 'atres rzb' }), resBox = h('div'), zlist = h('div', { class: 'zwl' }), resHint = h('div', { class: 'atres', text: 'Erscheint, sobald Druckwerte eingetragen sind.' });
       if (!o.auf && Array.isArray(o.aufg) && o.aufg.length) o.auf = o.aufg[0];
-      var ezSel = h('select', { 'aria-label': 'Erwartete Einsatzzeit ' + tp[1], onchange: function () { o.ez = +ezSel.value; save(); calc(); upd(); } }, EZS.map(function (v) { return h('option', { value: String(v), text: v + ' min' }); }));
+      var ezSel = h('select', { 'aria-label': 'Erwartete Einsatzzeit ' + tp[1], onchange: function () { o.ez = +ezSel.value; save(); upd(); } }, EZS.map(function (v) { return h('option', { value: String(v), text: v + ' min' }); }));
       ezSel.value = String(o.ez || 30);
       var aufSel = h('select', { 'aria-label': 'Auftrag ' + tp[1], onchange: function () { o.auf = aufSel.value; save(); } },
         h('option', { value: '', text: 'Auftrag wählen' }), AT_AUFG.map(function (t) { return h('option', { value: t, text: t }); }));
       aufSel.value = o.auf || (tp[0] === 'SI' ? 'Sicherheitstrupp' : '');
       var aufFree = h('div', null, labeled('Eigener Auftrag oder Ergänzung (selbst schreiben)', textField('Eigener Auftrag ' + tp[1], o, 'ax', { ph: 'z. B. Person im 1. OG suchen' })));
+      var atf = timeField('Anlegen Uhrzeit ' + tp[1], o, 'a'), etf = timeField('Ende Uhrzeit ' + tp[1], o, 'e'), rtf = timeField('Rückzug Uhrzeit ' + tp[1], o, 'r');
+      function setTime(key, tfBox) { if (String(o[key] || '').trim()) return; o[key] = nowT(); var ti = tfBox.querySelector('input'); if (ti) ti.value = o[key]; save(); }
+      function lowest() { var v = null; o.zw.forEach(function (z) { var p = zwP(z); if (p != null) v = p; }); if (v == null) v = atZiel(o); if (v == null) { var b = [num(o.bf), num(o.bm)].filter(function (x) { return x != null; }); if (b.length) v = Math.min.apply(null, b); } return v == null ? 300 : Math.round(v / 10) * 10; }
       function calc() {
         var a = mins(o.a), e = mins(o.e), now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
         var lastT = a; o.zw.forEach(function (z) { if (mins(z.t) != null) lastT = mins(z.t); });
@@ -2718,56 +2971,52 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           el.className = 'el' + (stt.run && (stt.over || stt.rzHit.length) ? ' over' : stt.run && stt.due ? ' warn' : '');
           since.textContent = (e != null ? 'Einsatzdauer: ' : 'Seit Anlegen: ') + m + ' min' + (e == null && lastT != null && lastT !== a ? ' · seit letzter Zwischenabfrage: ' + diff(lastT, nm) + ' min' : '') + (stt.next ? ' · nächste: ' + stt.next : '');
           var al = [];
-          if (stt.rzHit.length) al.push('Rückzugsdruck erreicht (' + stt.rzHit.join(', ') + '): Rückzug einleiten!');
+          if (stt.rzHit.length) al.push('Rückzugsdruck erreicht: Rückzug einleiten!');
           if (stt.run && stt.over) al.push('Erwartete Einsatzzeit von ' + stt.ez + ' min erreicht: Trupp abfragen, Rückzug prüfen.');
-          else if (stt.run && stt.due) al.push(stt.due + ': Trupp abfragen, Druck eintragen (Zwischenabfrage).');
+          else if (stt.run && stt.due) al.push(stt.due + ': Trupp abfragen, niedrigsten Druck eintragen.');
           if (al.length) { alarmBox.hidden = false; al.forEach(function (t) { alarmBox.append(h('div', { text: t })); }); }
         }
-        var rzt = PERS.filter(function (pp) { return stt.rz[pp[0]] != null; }).map(function (pp) { return pp[1] + ' ' + stt.rz[pp[0]] + ' bar'; });
-        rzBox.textContent = rzt.length ? 'Rückzug spätestens bei: ' + rzt.join(', ') + ' (doppelter Verbrauch des Hinwegs, plus eure Reserve nach Ortsvorgabe)' : '';
+        rzBox.textContent = stt.rzv != null ? 'Rückzug spätestens bei ' + stt.rzv + ' bar (doppelter Verbrauch bis zum Einsatzziel, vom höheren Anlegedruck gerechnet, plus eure Reserve nach Ortsvorgabe)' : '';
+        /* Verbrauch: Verlauf des niedrigsten Drucks */
         resBox.textContent = '';
-        PERS.forEach(function (pp) {
-          var k = pp[0], pts = [{ n: 'Anlegen', t: a, v: num(o['b' + k]) }];
-          o.zw.forEach(function (z, i) { pts.push({ n: 'Zwischenabfrage ' + (i + 1), t: mins(z.t), v: num(z[k]) }); });
-          pts.push({ n: 'Ende', t: e, v: num(o['e' + k]) });
-          var lines = [], warn = false, prev = null;
-          pts.forEach(function (q) {
-            if (q.v == null) return;
-            if (prev) {
-              if (q.v > prev.v) { lines.push(prev.n + ' → ' + q.n + ': Druck höher, bitte prüfen'); warn = true; }
-              else {
-                var v = prev.v - q.v, dm = (prev.t != null && q.t != null) ? diff(prev.t, q.t) : null;
-                lines.push(prev.n + ' → ' + q.n + ': ' + v + ' bar' + (dm ? ' in ' + dm + ' min (' + (Math.round(v / dm * 10) / 10) + ' bar/min)' : ''));
-              }
-            }
-            prev = q;
-          });
-          var first = pts[0].v, lastv = null; pts.forEach(function (q) { if (q.v != null) lastv = q.v; });
-          if (first != null && lastv != null && lastv < first && pts.filter(function (q) { return q.v != null; }).length > 2) lines.push('Gesamt: ' + (first - lastv) + ' bar');
-          if (lines.length) resBox.append(h('div', { class: 'atres' + (warn ? ' warn' : '') }, h('b', { text: pp[1] + ': ' }), lines.join(' · ')));
+        var b0 = [num(o.bf), num(o.bm)].filter(function (x) { return x != null; }), e0 = [num(o.ef), num(o.em)].filter(function (x) { return x != null; });
+        var pts = [{ n: 'Anlegen', t: a, v: b0.length ? Math.min.apply(null, b0) : null }];
+        o.zw.forEach(function (z, i) { pts.push({ n: 'Abfrage ' + (i + 1), t: mins(z.t), v: zwP(z) }); });
+        pts.push({ n: 'Ende', t: e, v: e0.length ? Math.min.apply(null, e0) : null });
+        var lines = [], warn = false, prev = null;
+        pts.forEach(function (q) {
+          if (q.v == null) return;
+          if (prev) {
+            if (q.v > prev.v) { lines.push(prev.n + ' → ' + q.n + ': Druck höher, bitte prüfen'); warn = true; }
+            else { var v = prev.v - q.v, dm = (prev.t != null && q.t != null) ? diff(prev.t, q.t) : null; lines.push(prev.n + ' → ' + q.n + ': ' + v + ' bar' + (dm ? ' in ' + dm + ' min (' + (Math.round(v / dm * 10) / 10) + ' bar/min)' : '')); }
+          }
+          prev = q;
         });
+        if (lines.length) resBox.append(h('div', { class: 'atres' + (warn ? ' warn' : '') }, h('b', { text: 'Niedrigster Druck: ' }), lines.join(' · ')));
+        PERS.forEach(function (pp) { var bb = num(o['b' + pp[0]]), ee = num(o['e' + pp[0]]); if (bb != null && ee != null) resBox.append(h('div', { class: 'atres' }, h('b', { text: pp[1] + ': ' }), bb + ' → ' + ee + ' bar, verbraucht ' + (bb - ee) + ' bar')); });
         resHint.hidden = resBox.childNodes.length > 0;
       }
       tick.push(calc);
       function renderZ() {
-        zbox.textContent = '';
+        zlist.textContent = '';
+        if (!o.zw.length) { zlist.append(h('div', { class: 'sub', text: 'Noch keine Zwischenabfrage.' })); return; }
+        var a = mins(o.a), ez = +o.ez || 30;
         o.zw.forEach(function (z, i) {
-          var n = i + 1;
-          var ztf = timeField('Zwischenabfrage ' + n + ' Uhrzeit ' + tp[1], z, 't');
-          zbox.append(h('div', { class: 'azw' },
-            h('div', { class: 'azw-h' }, h('b', { text: 'Zwischenabfrage ' + n }),
-              o.zw.length > 1 ? h('button', { type: 'button', class: 'x', 'aria-label': 'Zwischenabfrage ' + n + ' löschen ' + tp[1], onclick: armed(function () { o.zw.splice(i, 1); save(); renderZ(); calc(); }) }, '×') : null),
-            h('div', { class: 'fields' }, labeled('Uhrzeit', ztf)),
-            PERS.map(function (pp) {
-              return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-                autoTime(textField('Zwischenabfrage ' + n + ' bar ' + pp[1] + ' ' + tp[1], z, pp[0], { cap: 'none', ph: 'bar', upd: true }), z, 't', ztf));
-            })));
+          var t = mins(z.t), mk = '';
+          if (a != null && t != null) { var dm = diff(a, t); mk = dm >= ez * 2 / 3 - 2 ? ' · 2/3' : dm >= ez / 3 - 2 ? ' · 1/3' : ''; }
+          var ti = h('input', { type: 'time', value: z.t || '', 'aria-label': 'Uhrzeit Zwischenabfrage ' + (i + 1) + ' ' + tp[1], oninput: function () { z.t = ti.value; save(); upd(); } });
+          zlist.append(h('div', { class: 'zwr' }, h('span', { class: 'zwn', text: (i + 1) + mk }), ti, h('b', { text: (zwP(z) != null ? zwP(z) : '–') + ' bar' }),
+            h('button', { type: 'button', class: 'x', 'aria-label': 'Zwischenabfrage ' + (i + 1) + ' löschen ' + tp[1], onclick: armed(function () { o.zw.splice(i, 1); save(); renderZ(); upd(); }) }, '×')));
         });
       }
       renderZ();
-      var plus = h('button', { type: 'button', class: 'btn ghost', onclick: function () { o.zw.push({}); save(); renderZ(); calc(); } }, '+ Zwischenabfrage hinzufügen');
+      var zwWheel = wheel('Niedrigster Druck im Trupp ' + tp[1], function () { return null; }, function () { }, lowest);
+      zwWheel.classList.add('live');
+      var zwSave = h('button', { type: 'button', class: 'btn', onclick: function () {
+        o.zw.push({ t: nowT(), p: String(zwWheel.value()) });
+        save(); renderZ(); zwWheel.reset(); upd();
+      } }, 'Abfrage speichern (Uhrzeit jetzt)');
       function step(n, title, kids) { return h('div', { class: 'atstep' }, h('h4', null, h('span', { class: 'sn', text: String(n) }), title), kids); }
-      var atf = timeField('Anlegen Uhrzeit ' + tp[1], o, 'a');
       /* AGT aus der Besatzung als Namensauswahl: antippen = ins nächste freie Feld, nochmal = wieder raus */
       var nIn = {}, agtBox = h('div', { class: 'agtsel' });
       PERS.forEach(function (pp) { nIn[pp[0]] = textField('Name ' + pp[1] + ' ' + tp[1], o, 'n' + pp[0], { cap: 'words', ph: 'Name', names: true, upd: true }); });
@@ -2794,33 +3043,36 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         });
       }
       tick.push(drawAgt); drawAgt();
-      c.append(h('div', { class: 'trupp' },
+      var close = (d.atOn.indexOf(tp[0]) >= 0) ? h('button', { type: 'button', class: 'btn ghost', onclick: armed(function () {
+        if (atUsed(o)) return;
+        d.atOn = d.atOn.filter(function (k) { return k !== tp[0]; }); panes[tp[0]].remove(); delete panes[tp[0]]; d.atTab = 'AT'; save(); showPane();
+      }) }, 'Reiter schließen (nur ohne Eintragungen)') : null;
+      var pane = h('div', { class: 'trupp', role: 'tabpanel', 'aria-label': tp[1] },
         h('div', { class: 'trupp-h' }, h('b', { text: tp[1] }), el), since, alarmBox,
         step(1, 'Auftrag des Trupps', [
           h('div', { class: 'fields' }, labeled('Auftrag wählen', aufSel), labeled('Erwartete Einsatzzeit', ezSel), aufFree)]),
         step(2, 'Anlegen: Namen, Druck und Uhrzeit', [
           agtBox,
-          PERS.map(function (pp) {
-            return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-              nIn[pp[0]],
-              autoTime(textField('Anlegen bar ' + pp[1] + ' ' + tp[1], o, 'b' + pp[0], { cap: 'none', ph: 'bar beim Anlegen', upd: true }), o, 'a', atf));
-          }),
-          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen', atf)),
-          h('div', { class: 'sub', style: 'margin:10px 0 4px;font-size:14px', text: 'Druck bei Erreichen des Einsatzziels (für den Rückzugsdruck):' }),
-          PERS.map(function (pp) {
-            return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-              textField('Einsatzziel bar ' + pp[1] + ' ' + tp[1], o, 'h' + pp[0], { cap: 'none', ph: 'bar am Einsatzziel', upd: true }));
-          }), rzBox]),
-        step(3, 'Zwischenabfragen', [zbox, h('div', { class: 'tools' }, plus)]),
-        step(4, 'Rückzug und Ende', [
-          h('div', { class: 'fields' }, labeled('Uhrzeit Rückzug', timeField('Rückzug Uhrzeit ' + tp[1], o, 'r')), labeled('Uhrzeit Ende', timeField('Ende Uhrzeit ' + tp[1], o, 'e'))),
-          PERS.map(function (pp) {
-            return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-              textField('Ende bar ' + pp[1] + ' ' + tp[1], o, 'e' + pp[0], { cap: 'none', ph: 'bar am Ende', upd: true }));
-          })]),
-        step(5, 'Verbrauch', [resBox, resHint])));
+          PERS.map(function (pp) { return h('div', { class: 'atrow nm' }, h('div', { class: 'role', text: pp[1] }), nIn[pp[0]]); }),
+          h('div', { class: 'whrow' }, PERS.map(function (pp) { return pCol(pp[1], o, 'b' + pp[0], function () { setTime('a', atf); }); })),
+          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen (wird mit dem ersten Druck gesetzt)', atf))]),
+        step(3, 'Zwischenabfragen: niedrigster Druck im Trupp', [
+          zlist,
+          h('div', { class: 'whrow' }, h('div', { class: 'whcol' }, h('b', { text: 'Niedrigster Druck' }), zwWheel)),
+          h('div', { class: 'tools' }, zwSave)]),
+        step(4, 'Einsatzziel erreicht (für den Rückzugsdruck)', [
+          h('div', { class: 'whrow' }, pCol('Niedrigster Druck am Ziel', o, 'h')), rzBox]),
+        step(5, 'Rückzug und Ende', [
+          h('div', { class: 'fields' }, labeled('Uhrzeit Rückzug', rtf), labeled('Uhrzeit Ende (wird mit dem ersten Enddruck gesetzt)', etf)),
+          h('div', { class: 'whrow' }, PERS.map(function (pp) { return pCol(pp[1] + ' Ende', o, 'e' + pp[0], function () { setTime('e', etf); }); }))]),
+        step(6, 'Verbrauch', [resBox, resHint]),
+        close);
+      panes[tp[0]] = pane; paneBox.append(pane);
       calc();
-    });
+    }
+    shown().forEach(build);
+    c.append(tabs, menu, paneBox);
+    drawTabs(); Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== d.atTab; });
     return c;
   }
   var unitChipRedraw = [];
@@ -3215,20 +3467,20 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       d.media.slice().sort(function (a, b) { return (a.t || '').localeCompare(b.t || ''); }).forEach(function (m) { L.push((m.t || '') + '  ' + (m.k === 'vid' ? 'Video' : 'Foto') + (m.c ? ': ' + m.c : '')); });
     }
     if (cfg.atem) {
-      var any = TRUPPS.filter(function (t) { var o = d.at[t[0]] || {}; return ['a', 'r', 'e', 'ax', 'nf', 'nm', 'bf', 'bm', 'ef', 'em', 'hf', 'hm'].some(function (k) { return o[k]; }) || o.auf || (o.zw || []).some(function (z) { return z.t || z.f || z.m; }); });
+      var any = TRUPPS.filter(function (t) { return atUsed(d.at[t[0]]); });
       if (any.length) {
         L.push(''); L.push('ATEMSCHUTZÜBERWACHUNG');
         any.forEach(function (t) {
           var o = d.at[t[0]];
           var au = [o.auf && o.auf !== 'Sonstiges' ? o.auf : (!o.auf && t[0] === 'SI' ? 'Sicherheitstrupp' : ''), o.ax || (o.auf === 'Sonstiges' ? 'Sonstiges' : '')].filter(Boolean).join(' – ');
           L.push(t[1] + (au ? ' (Aufgabe: ' + au + ')' : '') + ': Anlegen ' + (o.a || '–') + ' | Rückzug ' + (o.r || '–') + ' | Ende ' + (o.e || '–') + ' | erwartete Einsatzzeit ' + (o.ez || 30) + ' min');
-          var sx = atStatus(o); var rzl = [['f', 'Truppführer'], ['m', 'Truppmann']].filter(function (pp) { return sx.rz[pp[0]] != null; }).map(function (pp) { return pp[1] + ' ' + o['h' + pp[0]] + ' bar am Einsatzziel, Rückzugsdruck ' + sx.rz[pp[0]] + ' bar'; });
-          if (rzl.length) L.push('  ' + rzl.join(' | '));
+          var sx = atStatus(o), hz = atZiel(o);
+          if (hz != null) L.push('  Einsatzziel: niedrigster Druck ' + hz + ' bar' + (sx.rzv != null ? ', Rückzugsdruck ' + sx.rzv + ' bar' : ''));
           [['f', 'Truppführer'], ['m', 'Truppmann']].forEach(function (pp) {
             L.push('  ' + pp[1] + ': ' + (o['n' + pp[0]] || '') + ' | Anlegen ' + (o['b' + pp[0]] || '–') + ' bar | Ende ' + (o['e' + pp[0]] || '–') + ' bar');
           });
           (o.zw || []).forEach(function (z, n) {
-            if (z.t || z.f || z.m) L.push('  Zwischenabfrage ' + (n + 1) + ' (' + (z.t || '–') + '): Truppführer ' + (z.f || '–') + ' bar, Truppmann ' + (z.m || '–') + ' bar');
+            var zp = zwP(z); if (z.t || zp != null) L.push('  Zwischenabfrage ' + (n + 1) + ' (' + (z.t || '–') + '): niedrigster Druck ' + (zp != null ? zp : '–') + ' bar');
           });
         });
       }
@@ -3982,7 +4234,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   document.getElementById('hwx').addEventListener('click', function () { openSub('sec-wetter'); });
   document.getElementById('hstr').addEventListener('click', function () { openOnly('sec-nachf'); });
   (function () { var cb = document.querySelector('.clockbox'); if (cb) { cb.setAttribute('role', 'button'); cb.setAttribute('tabindex', '0'); cb.setAttribute('aria-label', 'Nach oben'); cb.style.cursor = 'pointer'; var up = function () { try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ } }; cb.addEventListener('click', up); cb.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); up(); } }); } })();
-  document.getElementById('halarm').addEventListener('click', function () { openSub('sec-atem'); });
+  document.getElementById('halarm').addEventListener('click', function () {
+    openSub('sec-atem');
+    /* Gleich den Trupp mit der Meldung als Reiter öffnen */
+    var d = S.e, k = d && d.at && TRUPPS.filter(function (tp) { var s = atStatus(d.at[tp[0]] || {}); return s.run && (s.rzHit.length || s.over || s.due); })[0];
+    if (k && atTabHook) atTabHook(k[0]);
+  });
   var scrolledOn = false;
   window.addEventListener('scroll', function () {
     var y = window.pageYOffset || document.documentElement.scrollTop || 0;
@@ -4086,7 +4343,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v15 · 05.12.2026';
+  var APPVER = 'v16 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
