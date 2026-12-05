@@ -261,7 +261,10 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 .atag[hidden] { display: none; }
 .chip.auto::after { content: "auto"; margin-left: 8px; padding: 0 5px; border: 1px solid currentColor; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .85; }
 .arow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: start; }
-.arow .ago { min-height: 56px; min-width: 52px; font-size: 20px; margin: 0; }
+.arow .ago { min-height: 56px; min-width: 44px; padding: 0 8px; font-size: 20px; margin: 0; }
+.check .ct:empty { min-width: 0; }
+.arow .check { margin-bottom: 0; }
+.arow { margin-bottom: 6px; }
 .bzd { margin-top: 16px; }
 .bzd .tk-list { margin-bottom: 8px; }
 .addrow { display: flex; gap: 8px; margin-bottom: 12px; }
@@ -4700,7 +4703,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v22 · 05.12.2026';
+  var APPVER = 'v23 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
