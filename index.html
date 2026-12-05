@@ -386,6 +386,10 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
 .lb-f { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 8px; }
 .lb-f .sub { flex: 1; min-width: 200px; margin: 0; }
 .lb-btn { min-height: 44px; }
+.lagebox.inalarm { border-width: 1px; background: var(--bg); }
+details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
+details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--muted); }
+details.more[open] > summary { margin-bottom: 8px; }
 .lchg { background: var(--warn-bg); border-left: 4px solid var(--warn); border-radius: 8px; padding: 12px; display: grid; gap: 6px; margin-bottom: 8px; }
 .lchg b { color: var(--warn); }
 .tk-list { margin: 0; padding-left: 20px; display: grid; gap: 4px; line-height: 1.4; }
@@ -1031,7 +1035,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   function badgeFor(id, d, cfg) {
     var n, t;
     switch (id) {
-      case 'sec-daten': return adr(d).slice(0, 24);
+      case 'sec-daten': var LB = lageById(d.lg); return [LB ? LB.name : '', adr(d)].filter(Boolean).join(' · ').slice(0, 34);
       case 'sec-nachf': n = (d.c['Nachforderung'] || []).filter(function (v) { return v !== 'keine'; }).length; return n ? String(n) : '';
       case 'sec-wetter': return ((d.c[cfg.wetter ? cfg.wetter[0] : ''] || []).join(', ')).slice(0, 28);
       case 'sec-standort': return '';
@@ -1066,25 +1070,33 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
 
   /* ---------- Abschnitte ---------- */
+  /* Auswahlgruppen der Einsatzdaten: was zum Alarm gehört, was erst vor Ort (→ Erkundung), was entfällt (doppelt zur Lage) */
+  var ALARM_GR = ['Alarmierung', 'Tageszeit', 'Ort'], DATEN_WEG = ['Stichwort', 'Einsatzart'];
+  function vorOrtGruppen(cfg) { return cfg.daten.filter(function (g) { return ALARM_GR.indexOf(g[0]) < 0 && DATEN_WEG.indexOf(g[0]) < 0; }); }
   function secDaten(cfg, d) {
-    var c = card('sec-daten', 'Einsatzdaten', 'Basisdaten aus der Alarmierung: Wer, wo, was, wann. Der Einsatzort steht später im Bericht und in der Lagemeldung.', true);
-    c.append(h('div', { class: 'fields' },
-      labeled('Einsatz-Nr.', textField('Einsatz-Nr.', d.f, 'nr')),
-      labeled('Datum', textField('Datum', d.f, 'datum')),
-      labeled('Alarmzeit', timeField('Alarmzeit', d.f, 'alarm')),
-      labeled('Einsatz übernommen', timeField('Einsatz übernommen', d.f, 'aus')),
-      labeled('Eintreffzeit', timeField('Eintreffzeit', d.f, 'an')),
+    var c = card('sec-daten', 'Alarm', 'Was ist los und wo? Lage antippen, Einsatzort eintragen. Alles Weitere kann später ergänzt werden.', true);
+    var lb = lageBox(d); lb.classList.add('inalarm'); c.append(lb);
+    var at = timeField('Alarmzeit', d.f, 'alarm');
+    c.append(h('div', { class: 'fields', style: 'margin-top:10px' },
       labeled('Einsatzort', (function () { var i = textField('Einsatzort', d.f, 'ort'); i.addEventListener('input', upd); return i; })()),
       labeled('Straße und Hausnummer', (function () { var i = textField('Straße und Hausnummer', d.f, 'str', { cap: 'words', ph: 'z. B. Hauptstraße 5' }); i.addEventListener('input', upd); return i; })()),
-      labeled('Einsatzleiter', textField('Einsatzleiter', d.f, 'el', { cap: 'words', names: true, sync: true, upd: true })),
+      labeled('Alarmzeit', at),
       labeled('Alarmtext der Leitstelle', textField('Alarmtext der Leitstelle', d.f, 'txt', { ph: 'Meldebild laut Leitstelle' }))));
-    var sw = cfg.daten.filter(function (g) { return g[0] === 'Stichwort'; })[0];
-    /* Stichwort-Auswahl (B 1 … / TH 1 …) auf Wunsch ausgeblendet */
-    c.append(h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Melder / Rückruf', textField('Melder / Rückruf', d.f, 'mel'))));
+    var more = h('details', { class: 'more' }, h('summary', { text: 'Weitere Angaben (Einsatz-Nr., Zeiten, Einsatzleiter, Melder …)' }));
+    more.open = !!S.alarmMore;
+    more.addEventListener('toggle', function () { S.alarmMore = more.open; save(); });
+    more.append(h('div', { class: 'fields' },
+      labeled('Einsatz-Nr.', textField('Einsatz-Nr.', d.f, 'nr')),
+      labeled('Datum', textField('Datum', d.f, 'datum')),
+      labeled('Einsatz übernommen', timeField('Einsatz übernommen', d.f, 'aus')),
+      labeled('Eintreffzeit', timeField('Eintreffzeit', d.f, 'an')),
+      labeled('Einsatzleiter', textField('Einsatzleiter', d.f, 'el', { cap: 'words', names: true, sync: true, upd: true })),
+      labeled('Melder / Rückruf', textField('Melder / Rückruf', d.f, 'mel'))));
     var bhf = h('div', { class: 'fields bahnfld', style: 'margin-top:8px', hidden: !d.bahn }, labeled('Bahn: Strecke / Streckenkilometer / Gleis', textField('Strecke Bahn Einsatzdaten', d.f, 'strecke', { sync: true, upd: true, ph: 'z. B. Strecke, km, Gleis' })));
     tick.push(function () { bhf.hidden = !d.bahn; });
-    c.append(bhf);
-    c.append(h('div', { style: 'margin-top:8px' }, cfg.daten.filter(function (g) { return g !== sw; }).map(function (g) { return chipGroup(d, g); })));
+    more.append(bhf);
+    more.append(h('div', { style: 'margin-top:8px' }, cfg.daten.filter(function (g) { return ALARM_GR.indexOf(g[0]) >= 0; }).map(function (g) { return chipGroup(d, g); })));
+    c.append(more);
     return c;
   }
   /* ---------- Standort und Live-Wetter (Open-Meteo, frei, ohne Schlüssel) ---------- */
@@ -2173,6 +2185,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       chipGroup(d, ['Personen', cfg.pers]),
       h('div', { class: 'row' }, h('div', { class: 'lab', text: 'Personen, Anzahl und Hinweis' }), textField('Personen Anzahl und Hinweis', d.f, 'pers', { ph: 'z. B. 2 vermisst, 1. OG' })),
       chipGroup(d, ['Ausbreitung', cfg.ausb]));
+    c.append(h('h3', { text: 'Vor Ort' }), h('div', null, vorOrtGruppen(cfg).map(function (g) { return chipGroup(d, g); })));
     c.append(beteiligte(d));
     var en = h('textarea', { 'aria-label': 'Notizen zu Eintreffen und Erkundung', placeholder: 'Mitschreiben: Beobachtungen, Aussagen, Uhrzeiten, Auffälligkeiten', value: d.f.enot || '', oninput: function () { d.f.enot = en.value; save(); } });
     c.append(labeled('Notizen zu Eintreffen und Erkundung', en));
@@ -2913,7 +2926,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     ['Abarbeiten und dokumentieren', ['sec-atem', 'sec-ablauf', 'sec-tagebuch', 'sec-medien', 'sec-funk', 'sec-verbrauch']],
     ['Einsatzende', ['sec-abschluss']]
   ];
-  var NAVT = { 'sec-daten': 'Einsatzdaten', 'sec-besatzung': 'Besatzung', 'sec-gefahr': 'Erkundung', 'sec-taktik': 'Taktik', 'sec-matrix': 'Gefahrenmatrix', 'sec-rettung': 'Rettungskarte', 'sec-gefahrgut': 'Gefahrgut', 'sec-standort': 'Karte', 'sec-wetter': 'Wetter', 'sec-toolbox': 'Toolbox', 'sec-lage': 'Lagemeldung', 'sec-nachf': 'Nachforderung', 'sec-atem': 'Atemschutz', 'sec-ablauf': 'Abarbeitung', 'sec-tagebuch': 'Einsatztagebuch', 'sec-medien': 'Fotos', 'sec-funk': 'Funk', 'sec-verbrauch': 'Verbrauchsmaterial', 'sec-abschluss': 'Abschluss' };
+  var NAVT = { 'sec-daten': 'Alarm', 'sec-besatzung': 'Besatzung', 'sec-gefahr': 'Erkundung', 'sec-taktik': 'Taktik', 'sec-matrix': 'Gefahrenmatrix', 'sec-rettung': 'Rettungskarte', 'sec-gefahrgut': 'Gefahrgut', 'sec-standort': 'Karte', 'sec-wetter': 'Wetter', 'sec-toolbox': 'Toolbox', 'sec-lage': 'Lagemeldung', 'sec-nachf': 'Nachforderung', 'sec-atem': 'Atemschutz', 'sec-ablauf': 'Abarbeitung', 'sec-tagebuch': 'Einsatztagebuch', 'sec-medien': 'Fotos', 'sec-funk': 'Funk', 'sec-verbrauch': 'Verbrauchsmaterial', 'sec-abschluss': 'Abschluss' };
   var BASIS = ['sec-daten', 'sec-besatzung', 'sec-gefahr', 'sec-taktik', 'sec-toolbox', 'sec-lage', 'sec-nachf', 'sec-ablauf', 'sec-tagebuch', 'sec-abschluss'];
   var LAGEN = [
     {
@@ -3384,7 +3397,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var before = layout(d).main;
     d.lg = id; d.lh = d.lh || []; d.lh.push({ t: nowT(), l: id });
     if (L.mode) S.mode = L.mode;
-    Object.keys(L.pre || {}).forEach(function (g) { var a = d.c[g] || (d.c[g] = []); L.pre[g].forEach(function (v) { if (a.indexOf(v) < 0) a.push(v); }); });
+    /* Keine stille Vorbelegung mehr (L.pre): Angaben vor Ort trägt man in der Erkundung selbst ein */
+    if (!old && !String(d.f.alarm || '').trim()) d.f.alarm = nowT();
     if (L.bahn && !d.bahn) bahnOn(d);
     var oldL = lageById(old);
     d.diary.push({ t: nowT(), x: oldL ? 'Lage geändert: ' + oldL.name + ' → ' + L.name : 'Einsatzlage festgelegt: ' + L.name });
@@ -3394,7 +3408,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     d.lchg = oldL && !L.gen ? { t: nowT(), from: oldL.name, to: L.name, neu: neu } : null;
     S.lagOpen = false;
     save(); render();
-    if (L.gen) { try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ } } else openOnly('sec-taktik');
+    /* Erste Lage: im Bereich „Alarm“ bleiben, damit der Einsatzort gleich eingetragen werden kann. Lagewechsel: zur Taktik. */
+    if (!oldL || L.gen) { openOnly('sec-daten'); window.requestAnimationFrame(function () { var o = document.querySelector('#sec-daten .fields input'); if (o && !String(d.f.ort || '').trim()) try { o.focus({ preventScroll: true }); } catch (e) { /* kein Fokus */ } }); }
+    else openOnly('sec-taktik');
   }
   function lageBox(d) {
     var L = lageById(d.lg), open = !d.lg || S.lagOpen;
@@ -3490,7 +3506,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         fl.map(function (l) { return h('button', { type: 'button', class: 'chip tk-f', onclick: function () { setLage(l.id); } }, '→ ' + l.name); }),
         L.fehl ? h('button', { type: 'button', class: 'chip tk-f', onclick: function () { var r = d.c['Ergebnis'] || (d.c['Ergebnis'] = []); if (r.indexOf('Fehlalarm') < 0) r.push('Fehlalarm'); d.diary.push({ t: nowT(), x: 'Ergebnis: Fehlalarm / Täuschungsalarm' }); save(); render(); openOnly('sec-abschluss'); } }, '→ Fehlalarm, Einsatz beenden') : null,
         L.gross ? h('button', { type: 'button', class: 'chip tk-f', 'aria-pressed': !!d.zf, onclick: function () { d.zf = !d.zf; d.diary.push({ t: nowT(), x: d.zf ? 'Lage größer: Führung im Zug, Abschnitte bilden' : 'Zugführer-Block wieder aus' }); save(); render(); openOnly(d.zf ? 'sec-funk' : 'sec-taktik'); } }, 'Lage größer: Zugführer-Block und Abschnitte') : null,
-        h('button', { type: 'button', class: 'chip tk-f', onclick: function () { S.lagOpen = true; save(); render(); goTo('lagebox'); } }, 'Andere Lage wählen')));
+        h('button', { type: 'button', class: 'chip tk-f', onclick: function () { S.lagOpen = true; save(); render(); openOnly('sec-daten'); } }, 'Andere Lage wählen')));
     return c;
   }
   function taktikItems(d) {
@@ -3528,12 +3544,11 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         return tb;
       })()));
     var BUILD = { 'sec-taktik': secTaktik, 'sec-atem': function (c2, d2) { return secAtem(d2); }, 'sec-rettung': secRettung, 'sec-gefahrgut': secGefahrgut, 'sec-standort': secStandort, 'sec-wetter': secWetter, 'sec-daten': secDaten, 'sec-besatzung': secBesatzung, 'sec-toolbox': secToolbox, 'sec-nachf': secNachf, 'sec-gefahr': secGefahr, 'sec-matrix': secMatrix, 'sec-lage': secLage, 'sec-ablauf': secAblauf, 'sec-beachten': secBeachten, 'sec-tagebuch': secTagebuch, 'sec-medien': secMedien, 'sec-funk': secFunk, 'sec-verbrauch': secVerbrauch, 'sec-abschluss': secAbschluss };
+    /* Noch keine Lage gewählt: Bereich „Alarm“ automatisch aufklappen */
+    if (!d.lg) { S.open = S.open || {}; S.open['sec-daten'] = true; }
     SECS.forEach(function (x) { app.append(BUILD[x[0]](cfg, d)); });
-    /* Einsatzlage zwischen „Einsatzdaten“ und „Besatzung“ (sonst vor dem ersten Bereich) */
-    (function () {
-      var lb = lageBox(d), bz = document.getElementById('sec-besatzung'), first = app.querySelector('.accbar');
-      if (bz && bz.parentNode === app) bz.before(lb); else if (first) first.after(lb); else app.prepend(lb);
-    })();
+    /* Die Einsatzlage steckt jetzt im Bereich „Alarm“ (secDaten); nur falls der fehlt, oben anzeigen */
+    if (!document.getElementById('lagebox')) { var lbx = lageBox(d), first = app.querySelector('.accbar'); if (first) first.after(lbx); else app.prepend(lbx); }
     var JL = { 'sec-taktik': 'Weiter: Taktik und Vorgehen', 'sec-matrix': 'Weiter: Gefahrenmatrix ausfüllen', 'sec-lage': 'Weiter: erste Lagemeldung absetzen', 'sec-ablauf': 'Weiter: Abarbeitung' };
     [['sec-gefahr', ['sec-taktik', 'sec-matrix', 'sec-lage']], ['sec-taktik', ['sec-matrix', 'sec-lage']], ['sec-matrix', ['sec-lage']], ['sec-lage', ['sec-ablauf']]].forEach(function (j) {
       var from = document.getElementById(j[0]); if (!from || from.parentNode !== app) return;
