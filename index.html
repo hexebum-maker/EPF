@@ -391,6 +391,10 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
 .mini.pin:disabled { opacity: .6; }
 .pinst:empty { display: none; }
 .pinst { margin-top: 6px; }
+.pcnt .cnt { display: inline-flex; align-items: center; gap: 4px; }
+.pcnt .pm { min-width: 46px; min-height: 46px; border-radius: 10px; border: 2px solid var(--accent); background: var(--bg); color: var(--accent); font-size: 26px; font-weight: 700; line-height: 1; padding: 0; }
+.pcnt .cntv { cursor: default; }
+.pcnt .cntv b { font-size: 1.2em; margin-right: 2px; }
 .arch { display: grid; gap: 6px; }
 .archrow { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 12px; }
 .archrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -535,7 +539,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     thl: {
       label: 'Technische Hilfe', atem: true,
       erk: ['Lage von außen', 'Fahrzeuge und Anzahl', 'Personen und Zugang', 'Gefahrgutkennzeichnung / Ladung', 'Verkehrsraum / Absicherung', 'Betriebsstoffe und Brandgefahr', 'Hochvolt-Kennzeichnung', 'Zeugen befragt'],
-      pers: ['keine', 'eingeklemmt', 'eingeschlossen', 'verletzt', 'tot', 'Rettungsdienst vor Ort', 'Notarzt vor Ort'],
+      pers: ['keine', 'eingeklemmt', 'eingeschlossen', 'verletzt', 'tot', 'befreit / an RD übergeben', 'Rettungsdienst vor Ort', 'Notarzt vor Ort'],
       ausb: ['keine', 'Betriebsstoffe laufen aus', 'Gewässer / Kanal gefährdet', 'Brandentstehung möglich', 'Folgeunfall / Stau', 'weitere Fahrzeuge betroffen'],
       weitere: ['Kraftstoff / Öl', 'Brandgefahr', 'Hochvolt / Strom', 'Verkehr', 'Absturz', 'Gefahrgut', 'Gas', 'Oberleitung / Bahnstrom', 'Zugverkehr'],
       daten: [
@@ -969,8 +973,54 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return row;
   }
   function chipTxt(d, name) {
-    var cx = d.cx || {};
-    return (d.c[name] || []).map(function (v) { return /^Sonstig/.test(v) && cx[name] ? v + ': ' + cx[name] : v; });
+    var cx = d.cx || {}, pn = name === 'Personen' ? (d.pn || {}) : {};
+    return (d.c[name] || []).map(function (v) { return pn[v] > 0 ? pn[v] + ' ' + v : /^Sonstig/.test(v) && cx[name] ? v + ': ' + cx[name] : v; });
+  }
+  /* Personen mit Anzahl: zählbare Angaben bekommen − / +, „keine …“ setzt alles zurück, „… vor Ort“ bleibt ein normaler Knopf */
+  function persCountable(o) { return !/^keine/.test(o) && !/vor Ort/.test(o); }
+  function persCounter(d, opts) {
+    var sel = d.c['Personen'] || (d.c['Personen'] = []);
+    var pn = d.pn || (d.pn = {});
+    sel.forEach(function (v) { if (persCountable(v) && !(pn[v] > 0)) pn[v] = 1; });
+    var chips = h('div', { class: 'chips pcnt' });
+    var row = h('div', { class: 'row' }, h('div', { class: 'lab', text: 'Personen (Anzahl mit − / +)' }), chips);
+    function logIt() {
+      var txt = 'Personen: ' + (chipTxt(d, 'Personen').join(', ') || 'keine Angabe');
+      var last = d.diary[d.diary.length - 1], nm = tMin(nowT());
+      /* Schnell hintereinander getippte Änderungen (bis 1 Minute) in einem Eintrag zusammenfassen */
+      if (last && last.k === 'pn' && tMin(last.t) != null && tDiff(tMin(last.t), nm) <= 1) { last.x = txt; last.t = nowT(); }
+      else d.diary.push({ t: nowT(), x: txt, k: 'pn' });
+    }
+    function setN(o, n) {
+      n = Math.max(0, Math.min(99, n));
+      if (n > 0) { pn[o] = n; if (sel.indexOf(o) < 0) sel.push(o); for (var k = sel.length - 1; k >= 0; k--) if (/^keine/.test(sel[k])) sel.splice(k, 1); }
+      else { delete pn[o]; var i = sel.indexOf(o); if (i >= 0) sel.splice(i, 1); }
+    }
+    function changed() { logIt(); save(); draw(); listHooks.forEach(function (f) { f(); }); refsCheck(); }
+    function draw() {
+      chips.textContent = '';
+      opts.forEach(function (o) {
+        if (persCountable(o)) {
+          var n = pn[o] || 0;
+          if (!n) { chips.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': 'false', onclick: function () { setN(o, 1); changed(); } }, o)); return; }
+          chips.append(h('span', { class: 'cnt' },
+            h('button', { type: 'button', class: 'pm', 'aria-label': o + ': eine weniger', onclick: function () { setN(o, n - 1); changed(); } }, '−'),
+            h('span', { class: 'chip cntv', 'aria-pressed': 'true', role: 'status', 'aria-label': o + ': ' + n }, h('b', { text: String(n) }), ' ' + o),
+            h('button', { type: 'button', class: 'pm', 'aria-label': o + ': eine mehr', onclick: function () { setN(o, n + 1); changed(); } }, '+')));
+          return;
+        }
+        var on = sel.indexOf(o) >= 0;
+        chips.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': on ? 'true' : 'false', onclick: function () {
+          var i = sel.indexOf(o);
+          if (i >= 0) sel.splice(i, 1);
+          else if (/^keine/.test(o)) { sel.length = 0; Object.keys(pn).forEach(function (k) { delete pn[k]; }); sel.push(o); }
+          else { for (var k = sel.length - 1; k >= 0; k--) if (/^keine/.test(sel[k])) sel.splice(k, 1); sel.push(o); }
+          changed();
+        } }, o));
+      });
+    }
+    draw();
+    return row;
   }
   function checkRow(d, id, text) {
     var t = h('span', { class: 'ct', text: d.chk[id] || '' });
@@ -2247,7 +2297,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         h('div', { class: 'chips' },
           h('button', { type: 'button', class: 'chip', onclick: function () { openSub('sec-gefahrgut'); } }, 'Gefahrgut: Tafel lesen'),
           h('button', { type: 'button', class: 'chip', onclick: function () { openSub('sec-rettung'); } }, 'Rettungskarte scannen'))),
-      chipGroup(d, ['Personen', cfg.pers]),
+      persCounter(d, cfg.pers),
       h('div', { class: 'row' }, h('div', { class: 'lab', text: 'Personen, Anzahl und Hinweis' }), textField('Personen Anzahl und Hinweis', d.f, 'pers', { ph: 'z. B. 2 vermisst, 1. OG' })),
       chipGroup(d, ['Ausbreitung', cfg.ausb]));
     c.append(h('h3', { text: 'Vor Ort' }), h('div', null, vorOrtGruppen(cfg).map(function (g) { return chipGroup(d, g); })));
