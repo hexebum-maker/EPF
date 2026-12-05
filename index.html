@@ -567,6 +567,36 @@ details.settings select { min-height: 48px; width: 100%; border: 1px solid var(-
 .arch { display: grid; gap: 6px; }
 .archrow { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 12px; }
 .archrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Archiv-Seite */
+.bigbtn.archbtn { background: var(--surface); color: inherit; border-color: var(--line); min-height: 88px; }
+.bigbtn.archbtn b { font-size: 24px; }
+.bigbtn.archbtn .ic { color: var(--accent); }
+.archv { grid-column: 1 / -1; display: grid; gap: 10px; }
+.archv > h3 { margin: 12px 0 0; }
+.archtop { display: flex; align-items: center; gap: 12px; }
+.archtop h2 { margin: 0; font-family: var(--font-d); font-size: 28px; text-transform: uppercase; letter-spacing: .04em; }
+.archv input[type="search"] { width: 100%; min-height: 48px; }
+.archstat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 8px; }
+.archnums { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
+.archnums > div { display: grid; justify-items: start; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.archnums b { font-family: var(--font-d); font-size: 28px; line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.archnums span { font-size: 13px; color: var(--muted); }
+.archm { margin: 12px 0 2px; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .06em; }
+.archi { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.archi.open { border-color: var(--accent); }
+.archh { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 10px 12px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.archd { font-family: var(--font-d); font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; color: var(--accent); min-width: 3.4em; }
+.archt { display: grid; gap: 1px; min-width: 0; }
+.archt b { font-size: 16px; overflow-wrap: anywhere; }
+.archt span { overflow-wrap: anywhere; }
+.archt small { color: var(--muted); font-size: 13px; }
+.archh .chev { width: 10px; height: 10px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: -4px 4px 0; transition: transform .2s; }
+.archh[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-top: 4px; }
+.archb { padding: 0 12px 12px; display: grid; gap: 8px; }
+.archb h4 { margin: 4px 0 0; }
+.archkv { display: grid; gap: 4px; font-size: 15px; }
+.archkv b { font-weight: 600; }
+.archrep { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-m, ui-monospace, monospace); font-size: 13px; line-height: 1.45; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 0; max-height: 60vh; overflow: auto; }
 details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--muted); }
 details.more[open] > summary { margin-bottom: 8px; }
@@ -826,7 +856,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     for (var tries = 0; tries < 12; tries++) {
       try { localStorage.setItem(KEY, JSON.stringify(S)); break; } catch (e) {
         /* Speicher voll: ältesten archivierten Einsatz entfernen und nochmal versuchen */
-        if (S.arch && S.arch.length) { var old = S.arch.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); } else break;
+        /* Nur bei wirklich vollem Speicher; andere Fehler (Speicher gesperrt) dürfen das Archiv nicht leeren */
+        var full = e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+        if (full && S.arch && S.arch.length) { var old = S.arch.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); } else break;
       }
     } try { refreshBadges(); headWx(); headStatus(); if (ach) upd(); } catch (e) { /* Anzeige */ } }
   function D() {
@@ -3495,21 +3527,186 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     c.append(box);
     return c;
   }
-  /* „Neuer Einsatz“ löscht nicht mehr: Der bisherige Einsatz kommt ins Archiv (die letzten ARCH_MAX bleiben auf dem Gerät, mit Fotos) */
-  var ARCH_MAX = 10;
+  /* „Neuer Einsatz“ löscht nicht: Der bisherige Einsatz kommt ins Archiv. Die letzten ARCH_MAX bleiben auf dem Gerät,
+     Fotos und Videos nur bei den letzten ARCH_FOTO (danach bleibt nur die Liste der Fotos im Bericht). */
+  var ARCH_MAX = 50, ARCH_FOTO = 10;
   function hasData(d) { return !!d && ((d.diary || []).length || (d.lage || []).length || (d.media || []).length || d.lg || Object.keys(d.f || {}).some(function (k) { return k !== 'datum' && k !== 'temp' && k !== 'tempAuto' && String(d.f[k] || '').trim(); })); }
   function archTitle(a) { var d = a.e || {}, L = lageById(d.lg); return [d.f && d.f.datum, d.f && d.f.alarm ? d.f.alarm + ' Uhr' : '', L ? L.name : CFG[a.mode] ? CFG[a.mode].label : '', adr(d)].filter(Boolean).join(' · '); }
+  function archTrim() {
+    var A = S.arch || [];
+    while (A.length > ARCH_MAX) { var old = A.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); }
+    A.forEach(function (a, i) { if (i >= ARCH_FOTO) ((a.e && a.e.media) || []).forEach(function (m) { if (!m.gone) { mDel(m.id); m.gone = true; } }); });
+  }
   function archPush(e, mode) {
     if (!hasData(e)) { ((e && e.media) || []).forEach(function (m) { mDel(m.id); }); return; }
     S.arch = S.arch || [];
     S.arch.unshift({ at: new Date().toISOString(), mode: mode, e: e });
-    while (S.arch.length > ARCH_MAX) { var old = S.arch.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); }
+    archTrim();
+  }
+  /* ---------- Archiv: eigene Seite mit Jahresübersicht, Suche und Berichten ---------- */
+  function archNorm(e) { var f0 = fresh(); e = e || {}; Object.keys(f0).forEach(function (k) { if (e[k] == null) e[k] = f0[k]; }); return e; }
+  /* Datum des Einsatzes: aus dem Feld „Datum“, sonst Zeitpunkt der Ablage */
+  function archDate(a) {
+    var m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String((a.e && a.e.f && a.e.f.datum) || '').trim());
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    var d = new Date(a.at); return isNaN(d) ? new Date() : d;
+  }
+  function archMin(a) {
+    var f = (a.e && a.e.f) || {}, p = function (t) { var x = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return x ? +x[1] * 60 + +x[2] : null; };
+    var s = p(f.alarm), e = p(f.ende); if (s == null || e == null) return null;
+    return e >= s ? e - s : e + 1440 - s;
+  }
+  function durTxt(m) { return m == null ? '' : (m >= 60 ? Math.floor(m / 60) + ' Std. ' + (m % 60 ? (m % 60) + ' Min.' : '') : m + ' Min.').trim(); }
+  /* Bericht eines archivierten Einsatzes: kurz auf dessen Einsatzart umschalten, damit Listen und Taktik passen */
+  function archWith(a, fn) { var m = S.mode; S.mode = CFG[a.mode] ? a.mode : 'brand'; try { return fn(CFG[S.mode], archNorm(a.e)); } finally { S.mode = m; } }
+  function fileSave(name, blob, st) {
+    if (DL) { DL.save({ filename: name, data: blob }).then(function () { st.textContent = 'Gesichert: ' + name; }, function (e) { st.textContent = e && e.code === 'declined' ? 'Abgebrochen.' : 'Speichern in dieser Ansicht nicht möglich. Seite im Browser öffnen.'; }); return; }
+    var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+    st.textContent = 'Download gestartet: ' + name;
+  }
+  function fileSafe(s) { return String(s || '').replace(/[^A-Za-z0-9ÄÖÜäöüß.-]+/g, '-').replace(/^-+|-+$/g, ''); }
+  var MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  function openArch() { S.view = 'arch'; S.archOpen = null; save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ } }
+  function closeArch() { S.view = null; save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ } }
+  function archView() {
+    var A = S.arch || [];
+    var wrap = h('div', { class: 'archv' });
+    wrap.append(h('div', { class: 'archtop' }, h('button', { type: 'button', class: 'btn ghost', onclick: closeArch }, '← Zurück'), h('h2', { text: 'Archiv' })),
+      h('p', { class: 'sub', text: 'Frühere Einsätze auf diesem Gerät (höchstens ' + ARCH_MAX + ', Fotos bei den letzten ' + ARCH_FOTO + '). Antippen zeigt Bericht und Aktionen. Nichts davon verlässt das Gerät, solange du es nicht selbst sicherst oder verschickst.' }));
+    /* Jahresübersicht */
+    var years = []; A.forEach(function (a) { var y = archDate(a).getFullYear(); if (years.indexOf(y) < 0) years.push(y); }); years.sort(function (x, y) { return y - x; });
+    if (S.archYear && years.indexOf(S.archYear) < 0) S.archYear = null;
+    var stat = h('div', { class: 'archstat' });
+    function drawStat() {
+      stat.textContent = '';
+      var y = S.archYear || years[0]; if (!y) return;
+      var L = A.filter(function (a) { return archDate(a).getFullYear() === y; });
+      var nb = L.filter(function (a) { return a.mode === 'brand'; }).length, min = 0, nAt = 0, lg = {};
+      L.forEach(function (a) {
+        var m = archMin(a); if (m) min += m;
+        if (TRUPPS.some(function (tp) { var o = ((a.e && a.e.at) || {})[tp[0]]; return o && o.a; })) nAt++;
+        var l = lageById(a.e && a.e.lg); var n = l ? l.name : (CFG[a.mode] || CFG.brand).label; lg[n] = (lg[n] || 0) + 1;
+      });
+      var top = Object.keys(lg).sort(function (p, q) { return lg[q] - lg[p]; }).slice(0, 4).map(function (k) { return k + ' ' + lg[k]; });
+      stat.append(h('div', { class: 'chips' }, years.map(function (yy) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': yy === y ? 'true' : 'false', onclick: function () { S.archYear = yy; save(); drawStat(); } }, String(yy)); })),
+        h('div', { class: 'archnums' },
+          h('div', null, h('b', { text: String(L.length) }), h('span', { text: L.length === 1 ? 'Einsatz' : 'Einsätze' })),
+          h('div', null, h('b', { text: String(nb) }), h('span', { text: 'Brand' })),
+          h('div', null, h('b', { text: String(L.length - nb) }), h('span', { text: 'Techn. Hilfe' })),
+          h('div', null, h('b', { text: min ? (Math.round(min / 6) / 10).toLocaleString('de-DE') : '–' }), h('span', { text: 'Stunden' })),
+          h('div', null, h('b', { text: String(nAt) }), h('span', { text: 'mit Atemschutz' }))),
+        top.length ? h('p', { class: 'sub', style: 'margin:6px 0 0', text: 'Häufigste Lagen: ' + top.join(' · ') }) : null,
+        h('p', { class: 'sub', style: 'margin:4px 0 0', text: 'Stunden: Alarm bis Einsatzende, nur wo beides eingetragen ist.' }));
+    }
+    if (A.length) { wrap.append(h('h3', { text: 'Jahresübersicht' }), stat); drawStat(); }
+    /* Suche und Liste nach Monaten */
+    var q = h('input', { type: 'search', placeholder: 'Suchen: Ort, Straße, Lage, Einsatz-Nr., Datum …', 'aria-label': 'Archiv durchsuchen', value: S.archQ || '' });
+    var list = h('div', { class: 'arch' });
+    q.addEventListener('input', function () { S.archQ = q.value; drawList(); });
+    function hay(a) { var d = a.e || {}, f = d.f || {}, l = lageById(d.lg); return [f.datum, f.nr, f.ort, f.str, f.txt, f.el, l ? l.name : '', (CFG[a.mode] || {}).label, (d.c && d.c['Einsatzart'] || []).join(' ')].join(' ').toLowerCase(); }
+    function drawList() {
+      list.textContent = '';
+      var words = String(S.archQ || '').toLowerCase().split(/\s+/).filter(Boolean);
+      var idx = A.map(function (a, i) { return i; }).filter(function (i) { var s = hay(A[i]); return words.every(function (w) { return s.indexOf(w) >= 0; }); });
+      idx.sort(function (x, y) { return archDate(A[y]) - archDate(A[x]) || x - y; });
+      if (!A.length) { list.append(h('div', { class: 'empty', text: 'Noch keine früheren Einsätze. „Einsatz beenden“ im Abschluss legt einen Einsatz hier ab.' })); return; }
+      if (!idx.length) { list.append(h('div', { class: 'empty', text: 'Nichts gefunden.' })); return; }
+      var last = '';
+      idx.forEach(function (i) {
+        var a = A[i], dt = archDate(a), mk = MONATE[dt.getMonth()] + ' ' + dt.getFullYear();
+        if (mk !== last) { last = mk; list.append(h('h4', { class: 'archm', text: mk })); }
+        list.append(archItem(a, i, drawList));
+      });
+    }
+    wrap.append(h('h3', { text: 'Einsätze' }), q, list);
+    drawList();
+    /* Ganzes Archiv sichern / laden */
+    var st = h('span', { class: 'status', 'aria-live': 'polite' });
+    var exp = h('button', { type: 'button', class: 'btn' }, 'Ganzes Archiv als Datei sichern');
+    exp.onclick = function () {
+      if (!A.length) { st.textContent = 'Das Archiv ist leer.'; return; }
+      var data = JSON.stringify({ app: 'einsatzprotokoll-tautenhain', v: 2, kind: 'archiv', t: new Date().toISOString(), arch: A }, null, 1);
+      fileSave('EPF-Archiv_' + fileSafe(wehr()) + '_' + todayS().replace(/\./g, '-') + '.json', new Blob([data], { type: 'application/json' }), st);
+    };
+    var inp = h('input', { type: 'file', accept: '.json,application/json', 'aria-label': 'Archiv-Datei laden' });
+    inp.onchange = function () {
+      var f = inp.files && inp.files[0]; if (!f) return;
+      var r = new FileReader();
+      r.onload = function () {
+        var j = null; try { j = JSON.parse(r.result); } catch (e) { j = null; }
+        inp.value = '';
+        if (!j || j.app !== 'einsatzprotokoll-tautenhain') { st.textContent = 'Keine Datei dieser App.'; return; }
+        var neu = j.kind === 'archiv' && Array.isArray(j.arch) ? j.arch : (j.e && j.e.f ? [{ at: j.t || new Date().toISOString(), mode: j.mode, e: j.e }] : []);
+        var have = {}; (S.arch || []).forEach(function (a) { have[a.at + '|' + archTitle(a)] = 1; });
+        var add = neu.filter(function (a) { return a && a.e && typeof a.e === 'object' && a.e.f && !have[a.at + '|' + archTitle(a)]; });
+        /* Fotos stecken nicht in der Datei: als fehlend markieren */
+        add.forEach(function (a) { a.mode = CFG[a.mode] ? a.mode : 'brand'; (a.e.media || []).forEach(function (m) { m.gone = true; }); });
+        S.arch = (S.arch || []).concat(add).sort(function (x, y) { return archDate(y) - archDate(x); });
+        archTrim(); save(); render();
+        var st2 = document.querySelector('.archv .status'); if (st2) st2.textContent = add.length ? add.length + (add.length === 1 ? ' Einsatz' : ' Einsätze') + ' übernommen' + (neu.length > add.length ? ', ' + (neu.length - add.length) + ' waren schon da.' : '.') : 'Nichts Neues in der Datei.';
+      };
+      r.onerror = function () { st.textContent = 'Datei konnte nicht gelesen werden.'; };
+      r.readAsText(f);
+    };
+    wrap.append(h('h3', { text: 'Sichern und übertragen' }),
+      h('p', { class: 'sub', text: 'Sichert alle archivierten Einsätze als eine Datei (ohne Fotos), z. B. für den Rechner im Gerätehaus oder ein neues Handy. „Archiv-Datei laden“ fügt Einsätze hinzu, doppelte werden übersprungen. Einzelne Einsatzsicherungen lassen sich hier ebenfalls laden.' }),
+      h('div', { class: 'tools' }, exp, h('label', { class: 'btn pick ghost' }, 'Archiv-Datei laden', inp), st));
+    return wrap;
+  }
+  function archItem(a, i, redraw) {
+    var d = a.e || {}, f = d.f || {}, L = lageById(d.lg), open = S.archOpen === a.at;
+    var m = archMin(a), media = (d.media || []).length, at = TRUPPS.some(function (tp) { var o = (d.at || {})[tp[0]]; return o && o.a; });
+    var tags = [f.alarm ? f.alarm + (f.ende ? '–' + f.ende : '') + ' Uhr' : '', durTxt(m), at ? 'Atemschutz' : '', media ? media + (media === 1 ? ' Foto' : ' Fotos') : '', f.nr ? 'Nr. ' + f.nr : ''].filter(Boolean);
+    var head = h('button', { type: 'button', class: 'archh', 'aria-expanded': open ? 'true' : 'false' },
+      h('span', { class: 'archd', text: f.datum ? f.datum.slice(0, 6) : '' }),
+      h('span', { class: 'archt' }, h('b', { text: (L ? L.name : (CFG[a.mode] || CFG.brand).label) }), h('span', { text: adr(d) || 'ohne Ort' }), h('small', { text: tags.join(' · ') })),
+      h('span', { class: 'chev', 'aria-hidden': 'true' }));
+    var box = h('div', { class: 'archi' + (open ? ' open' : '') }, head);
+    head.onclick = function () { S.archOpen = open ? null : a.at; save(); redraw(); if (!open) window.requestAnimationFrame(function () { var el = document.querySelector('.archi.open'); try { if (el) el.scrollIntoView({ block: 'nearest' }); } catch (e) { /* kein Scrollen */ } }); };
+    if (!open) return box;
+    var st = h('span', { class: 'status', 'aria-live': 'polite' });
+    var rep = archWith(a, function (cfg, e) { return report(cfg, e, false); });
+    var pre = h('pre', { class: 'archrep', hidden: true, text: rep });
+    var erg = ((d.c || {})['Ergebnis'] || []).join(', '), cc = archWith(a, function (cfg, e) { return totalCrew(e); });
+    box.append(h('div', { class: 'archb' },
+      h('div', { class: 'archkv' },
+        f.txt ? h('div', null, h('b', { text: 'Alarmtext: ' }), f.txt) : null,
+        f.el ? h('div', null, h('b', { text: 'Einsatzleiter: ' }), f.el) : null,
+        cc && cc.any ? h('div', null, h('b', { text: 'Stärke: ' }), cc.txt) : null,
+        erg ? h('div', null, h('b', { text: 'Ergebnis: ' }), erg) : null,
+        d.lh && d.lh.length > 1 ? h('div', null, h('b', { text: 'Lageverlauf: ' }), lageChain(d)) : null),
+      h('div', { class: 'tools' },
+        h('button', { type: 'button', class: 'btn', onclick: function (ev) { pre.hidden = !pre.hidden; ev.currentTarget.textContent = pre.hidden ? 'Bericht ansehen' : 'Bericht ausblenden'; } }, 'Bericht ansehen'),
+        h('button', { type: 'button', class: 'btn ghost', onclick: function () { try { navigator.clipboard.writeText(rep).then(function () { st.textContent = 'Bericht in der Zwischenablage.'; }, function () { pre.hidden = false; st.textContent = 'Kopieren nicht möglich, Text unten markieren.'; }); } catch (e) { pre.hidden = false; st.textContent = 'Kopieren nicht möglich, Text unten markieren.'; } } }, 'Bericht kopieren'),
+        h('button', { type: 'button', class: 'btn ghost', onclick: function () { archWith(a, function (cfg, e) { saveDocx(cfg, e, st, false); }); } }, 'Word-Datei'),
+        h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+          var data = JSON.stringify({ app: 'einsatzprotokoll-tautenhain', v: 2, t: a.at, mode: a.mode, e: d, names: [], wehren: [], kt: [] }, null, 1);
+          fileSave('Einsatzsicherung_' + fileSafe(f.nr || f.datum || 'Einsatz') + '_' + fileSafe((f.alarm || '').replace(':', '')) + '.json', new Blob([data], { type: 'application/json' }), st);
+        } }, 'Als Datei sichern')),
+      pre));
+    /* Fotos, solange sie noch auf dem Gerät sind */
+    var keep = (d.media || []).filter(function (x) { return !x.gone; });
+    if (keep.length) {
+      var strip = h('div', { class: 'mstrip' });
+      keep.forEach(function (x) {
+        var cell = h('div', { class: 'mth' }); strip.append(cell);
+        mGet(x.id).then(function (blob) { if (!blob) return; var u = URL.createObjectURL(blob); cell.append(x.k === 'vid' ? h('video', { src: u, controls: true, playsinline: true, preload: 'metadata' }) : h('img', { src: u, alt: x.c || 'Foto ' + (x.t || '') }), h('span', { text: x.t || '' })); });
+      });
+      box.append(h('div', { class: 'archb' }, h('h4', { text: 'Fotos und Videos' }), strip));
+    } else if (media) box.append(h('p', { class: 'sub', style: 'margin:0 12px 10px', text: 'Fotos sind nicht mehr auf dem Gerät (nur bei den letzten ' + ARCH_FOTO + ' Einsätzen); im Bericht steht die Liste.' }));
+    var reopen = h('button', { type: 'button', class: 'btn ghost' }, 'Wieder öffnen');
+    reopen.onclick = armed(function () { S.view = null; archOpen(i); });
+    var del = h('button', { type: 'button', class: 'btn ghost danger' }, 'Endgültig löschen');
+    del.onclick = armed(function () { var k = S.arch.indexOf(a); if (k < 0) return; S.arch.splice(k, 1); (d.media || []).forEach(function (x) { mDel(x.id); }); S.archOpen = null; save(); render(); });
+    box.append(h('div', { class: 'archb' }, h('div', { class: 'tools' }, reopen, del, st),
+      h('p', { class: 'sub', style: 'margin:6px 0 0', text: '„Wieder öffnen“ und „Löschen“ zweimal tippen. Beim Öffnen kommt der laufende Einsatz ins Archiv. Löschen entfernt den Einsatz mit Fotos von diesem Gerät, das lässt sich nicht rückgängig machen.' })));
+    return box;
   }
   /* Einsatz beenden: ins Archiv, danach Startbildschirm („Einsatz anlegen“ + Toolbox) */
   function newEinsatz() {
     archPush(S.e, S.mode);
     S.e = fresh(); S.mode = 'brand'; S.lagOpen = false; S.showAll = false; S.open = {};
-    S.idle = true; S.idleTool = false;
+    S.idle = true; S.idleTool = false; S.view = null;
     save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ }
   }
   /* Vom Startbildschirm: Einsatz anlegen. Was vorher in der Toolbox eingetragen wurde (z. B. Gefahrgut, Atemschutz), bleibt im Einsatz. */
@@ -3517,7 +3714,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var d = S.e || (S.e = fresh());
     if (!String(d.f.alarm || '').trim()) d.f.alarm = nowT();
     d.diary = d.diary || []; d.diary.push({ t: nowT(), x: 'Einsatz angelegt' });
-    S.idle = false; S.idleTool = false; S.lagOpen = false; S.showAll = false; S.open = { 'sec-daten': true };
+    S.idle = false; S.idleTool = false; S.view = null; S.lagOpen = false; S.showAll = false; S.open = { 'sec-daten': true };
     save(); render(); openOnly('sec-daten');
   }
   function startScreen(cfg, d) {
@@ -3527,27 +3724,23 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       h('button', { type: 'button', class: 'bigbtn tool', 'aria-expanded': S.idleTool ? 'true' : 'false', onclick: function () { S.idleTool = !S.idleTool; S.open = S.open || {}; S.open['sec-toolbox'] = S.idleTool; save(); render(); if (S.idleTool) goTo('sec-toolbox'); } },
         h('b', null, icon('sec-toolbox', 28), h('span', { text: 'Toolbox' }), h('span', { class: 'chev', 'aria-hidden': 'true' })), h('span', { class: 'bs', text: 'Wetter, Karte, Gefahrgut, Rettungskarte, Rechner, Atemschutzüberwachung …' })));
     if (S.idleTool) { S.open = S.open || {}; S.open['sec-toolbox'] = true; wrap.append(secToolbox(cfg, d)); }
-    wrap.append(h('h3', { class: 'sth', text: 'Frühere Einsätze (auf diesem Gerät)' }), archList());
+    wrap.append(archBtn());
     return wrap;
+  }
+  /* Großer Knopf zum Archiv mit dem letzten Einsatz als Vorschau */
+  function archBtn() {
+    var A = S.arch || [], y = new Date().getFullYear(), ny = A.filter(function (a) { return archDate(a).getFullYear() === y; }).length;
+    return h('button', { type: 'button', class: 'bigbtn archbtn', onclick: openArch },
+      h('b', null, icon('sec-tagebuch', 28), h('span', { text: 'Archiv' })),
+      h('span', { class: 'bs', text: A.length ? A.length + (A.length === 1 ? ' früherer Einsatz' : ' frühere Einsätze') + ' · ' + y + ': ' + ny + ' · zuletzt ' + (archTitle(A[0]) || 'ohne Angaben') : 'Noch keine früheren Einsätze' }));
   }
   function archOpen(i) {
     var a = S.arch && S.arch[i]; if (!a) return;
     S.arch.splice(i, 1);
     archPush(S.e, S.mode);
-    S.idle = false; S.idleTool = false;
+    S.idle = false; S.idleTool = false; S.view = null;
     S.e = a.e; S.mode = CFG[a.mode] ? a.mode : 'brand'; S.lagOpen = false;
     save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ }
-  }
-  function archList() {
-    var box = h('div', { class: 'arch' });
-    var A = S.arch || [];
-    if (!A.length) { box.append(h('div', { class: 'empty', text: 'Noch keine früheren Einsätze.' })); return box; }
-    A.forEach(function (a, i) {
-      var b = h('button', { type: 'button', class: 'btn ghost' }, 'Öffnen');
-      b.onclick = armed(function () { archOpen(i); });
-      box.append(h('div', { class: 'archrow' }, h('span', { text: archTitle(a) || 'Einsatz ohne Angaben' }), b));
-    });
-    return box;
   }
   function backupName() { var d = S.e || {}; return 'Einsatzsicherung_' + String((d.f && (d.f.nr || d.f.datum)) || todayS()).replace(/[^A-Za-z0-9ÄÖÜäöüß.-]+/g, '-') + '_' + nowT().replace(':', '') + '.json'; }
   function backupTools(st) {
@@ -3638,7 +3831,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     c.append(labeled('E-Mail-Adresse für den Bericht (wird gemerkt)', mailIn));
     c.append(h('div', { class: 'tools', style: 'margin-top:14px' }, rep, wordB, mailB, reset, st));
     c.append(h('h3', { text: 'Zwischenbericht während des Einsatzes' }), h('p', { class: 'sub', text: 'Nimmt den aktuellen Stand mit Uhrzeit auf, ohne den Einsatz zu beenden.' }), h('div', { class: 'tools' }, zRep, zWord, zMail), out);
-    c.append(h('h3', { text: 'Frühere Einsätze (auf diesem Gerät)' }), h('p', { class: 'sub', text: '„Einsatz beenden“ legt den Einsatz hier ab. Die letzten ' + ARCH_MAX + ' Einsätze bleiben mit Fotos erhalten. „Öffnen“ (zweimal tippen) holt einen zurück, der aktuelle kommt dafür ins Archiv.' }), archList());
+    c.append(h('h3', { text: 'Frühere Einsätze (auf diesem Gerät)' }), h('p', { class: 'sub', text: '„Einsatz beenden“ legt den Einsatz im Archiv ab (die letzten ' + ARCH_MAX + ', Fotos bei den letzten ' + ARCH_FOTO + '). Dort gibt es Suche, Jahresübersicht und die Berichte.' }), h('div', { class: 'tools' }, h('button', { type: 'button', class: 'btn ghost', onclick: openArch }, 'Archiv öffnen (' + (S.arch || []).length + ')')));
     c.append(h('h3', { text: 'Datensicherung' }), h('p', { class: 'sub', text: 'Sichert alle Eingaben dieses Einsatzes als Datei (ohne Fotos und Videos, die über „Sichern“ bei den Fotos ablegen). Mit „Einsatz laden“ geht es auf einem anderen Gerät oder nach einem Datenverlust weiter.' }), backupTools(st));
     return c;
   }
@@ -4472,7 +4665,14 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     [S.e].forEach(function (ee) { var cr = (ee && ee.crew) || {}; Object.keys(cr).forEach(function (r) { var nm = String(cr[r].n || '').trim(); if (nm.length > 1 && S.names.map(function (x) { return x.toLowerCase(); }).indexOf(nm.toLowerCase()) < 0) S.names.push(nm); }); });
     app.append(h('datalist', { id: 'nameList' })); nameOpts();
     /* Kein laufender Einsatz: Startbildschirm */
-    document.body.classList.toggle('idle', !!S.idle);
+    document.body.classList.toggle('idle', !!S.idle || S.view === 'arch');
+    /* Archiv als eigene Seite (vom Startbildschirm, aus dem Abschluss oder den Einstellungen) */
+    if (S.view === 'arch') {
+      app.append(archView());
+      document.getElementById('nav').textContent = '';
+      headWx(); try { upd(); } catch (e) { /* später */ }
+      return;
+    }
     if (S.idle) {
       app.append(startScreen(cfg, d));
       document.getElementById('nav').textContent = '';
@@ -4696,14 +4896,15 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       sec('Bericht',
         setField('E-Mail-Empfänger für den Bericht', setText('mail', '', 'empfaenger@beispiel.de', 'E-Mail-Adresse für den Bericht', null, 'email'))),
       sec('Daten & App',
-        h('p', { class: 'sub', text: 'Alle Eingaben bleiben nur auf diesem Gerät, es gibt keinen Server. Gespeicherte frühere Einsätze: ' + ((S.arch || []).length) + ' (höchstens ' + ARCH_MAX + '). Belegter Speicher: ca. ' + Math.round(used / 1024) + ' KB (Fotos extra).' }),
+        h('p', { class: 'sub', text: 'Alle Eingaben bleiben nur auf diesem Gerät, es gibt keinen Server. Gespeicherte frühere Einsätze: ' + ((S.arch || []).length) + ' (höchstens ' + ARCH_MAX + ', Fotos bei den letzten ' + ARCH_FOTO + '). Belegter Speicher: ca. ' + Math.round(used / 1024) + ' KB (Fotos extra).' }),
+        h('div', { class: 'setrow' }, h('button', { type: 'button', class: 'btn ghost', onclick: function () { closeSettings(); openArch(); } }, 'Archiv öffnen')),
         h('div', { class: 'setrow' }, upd8),
         h('p', { class: 'sub', text: 'EPF – Einsatzprotokoll Feuerwehr · Stand ' + APPVER })));
     var ov = h('div', { class: 'setov', onclick: function (e) { if (e.target === ov) closeSettings(); } }, panel);
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v23 · 05.12.2026';
+  var APPVER = 'v24 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
