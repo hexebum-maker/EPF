@@ -592,6 +592,12 @@ details.settings select { min-height: 48px; width: 100%; border: 1px solid var(-
 .absdur { margin: 6px 0 0; }
 .gsbox { margin-top: 8px; }
 .gsbox[hidden] { display: none; }
+.fields[hidden] { display: none; }
+.uvbox { border: 2px solid var(--warn); border-radius: 10px; padding: 10px 12px; background: var(--warn-bg); }
+.uvbox h4, .exbox h4, #sec-abschluss h4 { margin: 12px 0 6px; }
+.uvbox h4 { margin-top: 0; }
+.exbox { margin-top: 6px; }
+.repdsg { font-size: 14px; }
 .abschk { display: grid; gap: 6px; }
 .abssum { margin: 0 0 2px; font-weight: 600; color: var(--warn); }
 .abssum.ok { color: var(--ok); }
@@ -821,8 +827,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var named = ROLES.filter(function (r) { return d.crew[r] && String(d.crew[r].n || '').trim(); });
     var gf = named.indexOf(ROLES[0]) >= 0 ? 1 : 0;
     var agt = named.filter(function (r) { return d.crew[r].pa; }).length;
-    return { gf: gf, ma: named.length - gf, agt: agt, total: named.length, txt: gf + '/' + (named.length - gf) + '/' + agt };
+    return { gf: gf, ma: named.length - gf, agt: agt, total: named.length, txt: stk(gf, named.length - gf, agt) };
   }
+  /* Stärke wie in der FwDV: Führung / Mannschaft / Gesamt, AGT extra */
+  function stk(f, m, a) { return f + '/' + m + '/' + (f + m) + (a ? ' · ' + a + ' AGT' : ''); }
   var TRUPPS = [['AT', 'Angriffstrupp'], ['WT', 'Wassertrupp'], ['ST', 'Schlauchtrupp'], ['SI', 'Sicherheitstrupp'], ['RE', 'Reserve']];
   var EZS = [15, 20, 25, 30, 35, 40, 45, 50, 60];
   function tMin(t) { if (!t || !/^\d{1,2}:\d{2}$/.test(t)) return null; var p = t.split(':'); return +p[0] * 60 + +p[1]; }
@@ -1566,6 +1574,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (s) p.str =s[1].replace(/str\.$/, 'straße') + (s[2] ? ' ' + s[2].replace(/\s/g, '') : '');
     var n = /(?:Einsatz[-\s]?(?:Nr\.?|nummer)|E[-\s]?Nr\.?|Auftrags?(?:-?nr\.?|nummer))\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,})/i.exec(t);
     if (n) p.nr = n[1].replace(/[.\-\/]+$/, '');
+    /* Alarmzeit aus dem Text (hh:mm oder hh.mm Uhr) */
+    var tm = /(?:^|[^\d.:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])/.exec(t) || /(?:^|[^\d.])([01]?\d|2[0-3])\.([0-5]\d)\s*Uhr/.exec(t);
+    if (tm) p.t = pad(+tm[1]) + ':' + tm[2];
     return p;
   }
   /* Was der Alarmtext noch beitragen kann (nur leere Felder, Lage nur wenn noch keine gewählt) */
@@ -1573,10 +1584,13 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var p = alarmParse(d.f.txt), o = {};
     if (p.lg && !d.lg) o.lg = p.lg;
     ['ort', 'str', 'nr'].forEach(function (k) { if (p[k] && !String(d.f[k] || '').trim()) o[k] = p[k]; });
+    /* Die beim Anlegen gesetzte Zeit ist nur ein Ersatz: Zeit aus dem Alarmtext geht vor */
+    if (p.t && (d.f.alarmAuto || !String(d.f.alarm || '').trim()) && p.t !== d.f.alarm) o.alarm = p.t;
     return o;
   }
   function alarmApply(d) {
     var o = alarmNeu(d), got = [];
+    if (o.alarm) { d.f.alarm = o.alarm; d.f.alarmAuto = false; got.push('Alarmzeit ' + o.alarm); }
     ['ort', 'str', 'nr'].forEach(function (k) { if (o[k]) { d.f[k] = o[k]; got.push(o[k]); } });
     if (got.length) d.diary.push({ t: nowT(), x: 'Aus dem Alarmtext übernommen: ' + got.join(', ') });
     if (o.lg) setLage(o.lg); else { save(); render(); openOnly('sec-daten'); }
@@ -1604,6 +1618,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var drawSug = function () {
       sug.textContent = '';
       var o = alarmNeu(d), parts = [];
+      if (o.alarm) parts.push('Alarm ' + o.alarm + ' Uhr');
       if (o.lg) parts.push('Lage: ' + lageById(o.lg).name);
       if (o.ort) parts.push('Ort: ' + o.ort);
       if (o.str) parts.push(o.str);
@@ -1643,6 +1658,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       labeled('Straße und Hausnummer', strI)), pinSt, h('div', { class: 'tools' }, navLink(d)));
     /* 4. Alarmzeit und Datum stehen automatisch fest: nur als Zeile, „ändern“ klappt die Felder auf */
     var at = timeField('Alarmzeit', d.f, 'alarm');
+    /* Von Hand geändert: nicht mehr durch die Zeit aus dem Alarmtext ersetzen */
+    at.addEventListener('input', function () { d.f.alarmAuto = false; save(); });
+    at.querySelector('button').addEventListener('click', function () { d.f.alarmAuto = false; save(); });
     var atBox = h('div', { class: 'fields', hidden: !!String(d.f.alarm || '').trim() }, labeled('Alarmzeit', at), labeled('Datum', textField('Datum', d.f, 'datum')));
     var aline = h('span');
     tick.push(function () { aline.textContent = 'Alarm ' + (d.f.alarm ? d.f.alarm + ' Uhr' : '–') + (d.f.datum ? ' · ' + d.f.datum : ''); });
@@ -1906,7 +1924,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return c;
   }
   var GROWS = [['A', 'Atemgifte'], ['A', 'Angstreaktion'], ['A', 'Ausbreitung'], ['A', 'Atomare Gefahren'], ['C', 'Chemische Stoffe'], ['E', 'Erkrankung / Verletzung'], ['E', 'Explosion'], ['E', 'Einsturz'], ['E', 'Elektrizität']];
-  var GCOLS = ['Einsatzkräfte', 'Menschen', 'Tiere', 'Umwelt', 'Sachwerte'];
+  var GCOLS = ['Einsatzkräfte', 'Menschen', 'Tiere', 'Umwelt', 'Sachwerte', 'Gerät'];
   var GSYM = ['', '●', '!'], GLAB = ['nicht markiert', 'Gefahr', 'akut'];
   function gmLines(d) {
     var ak = [], ge = [];
@@ -2495,7 +2513,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       if (p.length >= 3) { f += p[0] + p[1]; m += p[2]; } else if (p.length === 2) { f += p[0]; m += p[1]; } else { m += p[0]; }
       a += parseInt(u.agt, 10) || 0;
     });
-    return { f: f, m: m, a: a, txt: f + '/' + m + '/' + a, any: f + m + a > 0 };
+    return { f: f, m: m, a: a, txt: stk(f, m, a), any: f + m + a > 0 };
   }
   function totalCrew(d) {
     var own = crewCount(d), f = own.gf, m = own.ma, a = own.agt;
@@ -2505,7 +2523,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       if (p.length >= 3) { f += p[0] + p[1]; m += p[2]; } else if (p.length === 2) { f += p[0]; m += p[1]; } else { m += p[0]; }
       a += parseInt(u.agt, 10) || 0;
     });
-    return { f: f, m: m, a: a, txt: f + '/' + m + '/' + a, any: f + m + a > 0 };
+    return { f: f, m: m, a: a, txt: stk(f, m, a), any: f + m + a > 0 };
   }
   function nachfBadge(b, d) {
     var c = unitCount(d), n = (d.nu || []).length;
@@ -2525,7 +2543,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var fzl = h('datalist', { id: 'fzList' }, FZ.map(function (f) { return h('option', { value: f }); }));
     var box = h('div', { class: 'units' });
     function sum() {
-      var k = unitCount(d); var uc = unitCrew(d); sumEl.textContent = d.nu.length ? 'Alarmieren: ' + k[0] + '   Auf dem Weg: ' + k[1] + '   Vor Ort: ' + k[2] + (uc.any ? '   Stärke nachgeforderter Kräfte (Führer/Mannschaft/AGT): ' + uc.txt : '') : 'Noch keine Einheit eingetragen.';
+      var k = unitCount(d); var uc = unitCrew(d); sumEl.textContent = d.nu.length ? 'Alarmieren: ' + k[0] + '   Auf dem Weg: ' + k[1] + '   Vor Ort: ' + k[2] + (uc.any ? '   Stärke nachgeforderter Kräfte (Führung/Mannschaft/Gesamt): ' + uc.txt : '') : 'Noch keine Einheit eingetragen.';
     }
     var sumEl = h('p', { class: 'sub', 'aria-live': 'polite' });
     function draw() {
@@ -2806,14 +2824,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     calcS(); calcW(); calcF();
     return c;
   }
-  var VDE = [['bis 1 kV', '1 m', '5 m'], ['über 1 bis 110 kV', '3 m', '5 m'], ['über 110 bis 220 kV', '4 m', '8 m'], ['über 220 bis 380 kV', '5 m', '10 m']];
+  /* Spannung, Annäherung (Personen und Gerät, ohne Löschen), Löschen mit C-Rohr: Sprühstrahl, Vollstrahl (DIN VDE 0132).
+     Über 110 kV: Löschen nur nach Freischaltung bzw. nach Angaben des Netzbetreibers. */
+  var VDE = [['bis 1 kV', '1 m', '1 m', '5 m'], ['über 1 bis 110 kV', '3 m', '5 m', '10 m'], ['über 110 bis 220 kV', '4 m', '', ''], ['über 220 bis 380 kV', '5 m', '', '']];
   function secAbstand(cfg, d) {
     var c = card('sec-abstand', 'Elektro und Hochvolt', 'Mindestabstände bei Löscharbeiten an elektrischen Anlagen (bis 1 kV Niederspannung, darüber Hochspannung), Hinweise zu Photovoltaik, E-Fahrzeugen, Akkus und Bahnstrom. Die Werte stammen aus allgemeinem Wissen (DIN VDE 0132): bitte mit euren Ausbildungsunterlagen abgleichen.');
     var out = h('div', { class: 'calcout', 'aria-live': 'polite' }), st = h('span', { class: 'status', 'aria-live': 'polite' });
     function show() {
       var r = VDE[d.hv];
       out.classList.toggle('empty', !r);
-      out.textContent = r ? 'Sprühstrahl mind. ' + r[1] + ', Vollstrahl mind. ' + r[2] : 'Spannung wählen. Ist sie unbekannt: vom höchsten Wert ausgehen und den Netzbetreiber fragen.';
+      out.textContent = r ? 'Annäherung mind. ' + r[1] + '. Löschen: ' + (r[2] ? 'Sprühstrahl mind. ' + r[2] + ', Vollstrahl mind. ' + r[3] : 'nur nach Freischaltung bzw. Angaben des Netzbetreibers') : 'Spannung wählen. Ist sie unbekannt: vom höchsten Wert ausgehen und den Netzbetreiber fragen.';
     }
     var chips = h('div', { class: 'chips' }, VDE.map(function (r, i) {
       var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': d.hv === i }, r[0]);
@@ -2822,7 +2842,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     }));
     var dbtn = function (txt, entry) { return h('button', { type: 'button', class: 'chip', onclick: function () { diaryAdd(d, entry); st.textContent = 'Im Einsatztagebuch eingetragen (' + nowT() + ').'; } }, txt); };
     c.append(h('h4', { text: 'Abstand zu Anlagen unter Spannung' }), chips, out,
-      h('div', { class: 'rb vde' }, rtable(['Spannung', 'Sprühstrahl', 'Vollstrahl'], VDE)),
+      h('div', { class: 'rb vde' }, rtable(['Spannung', 'Annäherung', 'Löschen Sprühstrahl', 'Löschen Vollstrahl'], VDE.map(function (r) { return [r[0], r[1], r[2] || 'nur freigeschaltet', r[3] || 'nur freigeschaltet']; }))),
+      h('p', { class: 'sub', text: 'Löschabstände gelten für ein C-Strahlrohr mit Mundstück bei Nenndruck (DIN VDE 0132). Annäherung = Abstand für Personen, Leitern und Geräte, wenn nicht gelöscht wird. Werte mit euren Ausbildungsunterlagen abgleichen.' }),
       h('p', { class: 'sub', text: 'Freischalten und Erden machen nur der Netzbetreiber oder eine Elektrofachkraft. Bei Oberleitungen der Bahn nur nach Freigabe durch den Bahnbetreiber arbeiten. Abgerissene Leitungen: großen Bereich absperren (Schrittspannung), nicht nähern, nicht berühren.' }),
       h('h4', { text: 'Bahnstrom / Oberleitung' }),
       h('ul', { class: 'bl' }, ['Die Oberleitung (Bahnstrom, 15 kV) gilt als unter Spannung, bis die Bahnerdung bestätigt ist. Ein Lichtbogen ist auch ohne Berührung möglich.', 'Abschalten und Erden machen nur die Bahn (Notfallmanager, Bahnerder). Bestätigung mit Name und Uhrzeit hier festhalten.', 'Auch nach der Bestätigung: Nachbargleise nur betreten, wenn dort ebenfalls Sperrung und Erdung bestätigt sind.', 'Keine Leitern, Schläuche oder Strahlrohre in die Nähe der Oberleitung. Abstände nach euren Ausbildungsunterlagen (DIN VDE 0132, Vorgaben der Bahn).'].map(function (x) { return h('li', { text: x }); })),
@@ -2887,7 +2908,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return c;
   }
   function secMatrix(cfg, d) {
-    var c = card('sec-matrix', 'Gefahrenmatrix', 'Gefahren nach 4A-1C-4E je Gefährdeten markieren: Einsatzkräfte, Menschen, Tiere, Umwelt, Sachwerte. Die Markierungen fließen in die erste Lagemeldung und den Bericht ein.', true);
+    var c = card('sec-matrix', 'Gefahrenmatrix', 'Gefahren nach 4A-1C-4E je Gefährdeten markieren (FwDV 3): Einsatzkräfte (Mannschaft), Menschen, Tiere, Umwelt, Sachwerte, Gerät. Die Markierungen fließen in die erste Lagemeldung und den Bericht ein.', true);
     c.append(
       h('div', { class: 'legend' },
         h('span', null, h('i', { class: 'l1', text: '●' }), 'Gefahr vorhanden'),
@@ -2904,7 +2925,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var tbl = h('table', { class: 'gm' },
       h('thead', null, h('tr', null, h('th', { text: 'Gefahr', scope: 'col' }), GCOLS.map(function (t) { return h('th', { text: t, scope: 'col' }); }))),
       h('tbody', null, GROWS.map(function (r, i) {
-        var row = d.gm[i] || (d.gm[i] = [0, 0, 0, 0, 0]);
+        var row = d.gm[i] || (d.gm[i] = [0, 0, 0, 0, 0, 0]);
         return h('tr', null,
           h('td', { class: 'gl' }, h('span', { class: 'gk', 'aria-hidden': 'true', text: r[0] }), r[1]),
           GCOLS.map(function (col, j) {
@@ -2920,7 +2941,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return c;
   }
   function secBesatzung(cfg, d) {
-    var c = card('sec-besatzung', 'Besatzung', 'Fahrzeug ' + fz() + ', Gruppe 1/8, neun Kräfte. Namen eintragen, Atemschutzgeräteträger (AGT) markieren. Oben am Reiter steht die Stärke: Gruppenführer / Mannschaft / AGT, zum Beispiel 1/4/2.');
+    var c = card('sec-besatzung', 'Besatzung', 'Fahrzeug ' + fz() + ', Gruppe 1/8, neun Kräfte. Namen eintragen, Atemschutzgeräteträger (AGT) markieren. Oben am Reiter steht die Stärke wie in der FwDV: Führung / Mannschaft / Gesamt, dazu die AGT, zum Beispiel 1/4/5 · 2 AGT.');
     /* Schnellauswahl: gespeicherte Namen antippen statt tippen */
     var inputs = {}, act = null, edit = false;
     var nbox = h('div', { class: 'chips' }), nst = h('span', { class: 'status', 'aria-live': 'polite' });
@@ -3145,6 +3166,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     add(f.ende, 'Einsatzdaten', 'Einsatzende');
     add(f.eb, 'Einsatzdaten', 'Wieder einsatzbereit');
     ebItems().forEach(function (t, i) { add(d.chk['eb:' + i], 'Einsatzbereitschaft', t); });
+    (HYG[S.mode] || HYG.brand).forEach(function (t, i) { add(d.chk['hy:' + i], 'Hygiene', t); });
+    ['Erste Hilfe geleistet, Verbandbuch', 'Arzt aufgesucht', 'Unfall an Wehrführung / Gemeinde gemeldet'].forEach(function (t, i) { add(d.chk['uv:' + i], 'Unfall', t); });
+    add(d.chk['psnv:0'], 'PSNV', 'PSNV für Einsatzkräfte angeboten');
+    add(f.uebt, 'Einsatzdaten', 'Einsatzstelle übergeben' + (f.ueb ? ' an ' + f.ueb : ''));
     Object.keys(CFG).forEach(function (m) { checkItems(m).forEach(function (it) { add(d.chk[it[0]], it[2], it[1]); }); });
     taktikItems(d).forEach(function (it) { add(d.chk[it[0]], it[3].id === 'bahn' || it[3].id === 'bab' ? it[2] : 'Abarbeitung', it[1]); });
     /* Von Hand abgehakte Punkte der Abarbeitung (die automatischen stehen schon über ihre Quelle im Verlauf) */
@@ -3457,7 +3482,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   function atUsed(o) { return !!o && (['a', 'r', 'e', 'ax', 'nf', 'nm', 'bf', 'bm', 'ef', 'em', 'hf', 'hm', 'h', 'auf'].some(function (k) { return o[k]; }) || (o.zw || []).some(function (z) { return z.t || zwP(z) != null; })); }
   var atTabHook = null;
   function secAtem(d) {
-    var c = card('sec-atem', 'Atemschutzüberwachung', 'Je Trupp ein Reiter, weitere Trupps über „+ Trupp“. Druck mit dem Rad einstellen (0–320 bar). Nach dem Anlegen zählt nur noch der niedrigste Druck im Trupp. Erinnert an die Rückmeldung nach 1/3 und 2/3 der erwarteten Einsatzzeit (FwDV 7) und berechnet den Rückzugsdruck. Werte und Ortsvorgaben bitte selbst prüfen.', true);
+    var c = card('sec-atem', 'Atemschutzüberwachung', 'Je Trupp ein Reiter, weitere Trupps über „+ Trupp“. Druck mit dem Rad einstellen (0–320 bar). Zeit läuft ab dem Anschließen des Lungenautomaten. Danach zählt nur noch der niedrigste Druck im Trupp. Erinnert an die Rückmeldung nach 1/3 und 2/3 der erwarteten Einsatzzeit (FwDV 7) und berechnet den Rückzugsdruck. Werte und Ortsvorgaben bitte selbst prüfen.', true);
     var PERS = [['f', 'Truppführer'], ['m', 'Truppmann']];
     var AT_AUFG = S.mode === 'thl'
       ? ['Menschenrettung', 'Technische Rettung', 'Brandschutz', 'Erkundung', 'Absicherung', 'Gefahrstoff', 'Sicherheitstrupp', 'Sonstiges']
@@ -3500,7 +3525,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         h('option', { value: '', text: 'Auftrag wählen' }), AT_AUFG.map(function (t) { return h('option', { value: t, text: t }); }));
       aufSel.value = o.auf || (tp[0] === 'SI' ? 'Sicherheitstrupp' : '');
       var aufFree = h('div', null, labeled('Eigener Auftrag oder Ergänzung (selbst schreiben)', textField('Eigener Auftrag ' + tp[1], o, 'ax', { ph: 'z. B. Person im 1. OG suchen' })));
-      var atf = timeField('Anlegen Uhrzeit ' + tp[1], o, 'a'), etf = timeField('Ende Uhrzeit ' + tp[1], o, 'e'), rtf = timeField('Rückzug Uhrzeit ' + tp[1], o, 'r');
+      var atf = timeField('Anschließen Uhrzeit ' + tp[1], o, 'a'), etf = timeField('Ende Uhrzeit ' + tp[1], o, 'e'), rtf = timeField('Rückzug Uhrzeit ' + tp[1], o, 'r');
       function setTime(key, tfBox) { if (String(o[key] || '').trim()) return; o[key] = nowT(); var ti = tfBox.querySelector('input'); if (ti) ti.value = o[key]; save(); }
       function lowest() { var v = null; o.zw.forEach(function (z) { var p = zwP(z); if (p != null) v = p; }); if (v == null) v = atZiel(o); if (v == null) { var b = [num(o.bf), num(o.bm)].filter(function (x) { return x != null; }); if (b.length) v = Math.min.apply(null, b); } return v == null ? 300 : Math.round(v / 10) * 10; }
       function calc() {
@@ -3513,18 +3538,18 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           var m = stt.m;
           el.textContent = m + ' / ' + stt.ez + ' min';
           el.className = 'el' + (stt.run && (stt.over || stt.rzHit.length) ? ' over' : stt.run && stt.due ? ' warn' : '');
-          since.textContent = (e != null ? 'Einsatzdauer: ' : 'Seit Anlegen: ') + m + ' min' + (e == null && lastT != null && lastT !== a ? ' · seit letzter Zwischenabfrage: ' + diff(lastT, nm) + ' min' : '') + (stt.next ? ' · nächste: ' + stt.next : '');
+          since.textContent = (e != null ? 'Einsatzdauer: ' : 'Seit Anschließen: ') + m + ' min' + (e == null && lastT != null && lastT !== a ? ' · seit letzter Zwischenabfrage: ' + diff(lastT, nm) + ' min' : '') + (stt.next ? ' · nächste: ' + stt.next : '');
           var al = [];
           if (stt.rzHit.length) al.push('Rückzugsdruck erreicht: Rückzug einleiten!');
           if (stt.run && stt.over) al.push('Erwartete Einsatzzeit von ' + stt.ez + ' min erreicht: Trupp abfragen, Rückzug prüfen.');
           else if (stt.run && stt.due) al.push(stt.due + ': Trupp abfragen, niedrigsten Druck eintragen.');
           if (al.length) { alarmBox.hidden = false; al.forEach(function (t) { alarmBox.append(h('div', { text: t })); }); }
         }
-        rzBox.textContent = stt.rzv != null ? 'Rückzug spätestens bei ' + stt.rzv + ' bar (doppelter Verbrauch bis zum Einsatzziel, vom höheren Anlegedruck gerechnet, plus eure Reserve nach Ortsvorgabe)' : '';
+        rzBox.textContent = stt.rzv != null ? 'Rückzug spätestens bei ' + stt.rzv + ' bar (doppelter Verbrauch bis zum Einsatzziel, vom höheren Anfangsdruck gerechnet, plus eure Reserve nach Ortsvorgabe). Spätestens beim Ansprechen des Warnsignals sofort zurück.' : '';
         /* Verbrauch: Verlauf des niedrigsten Drucks */
         resBox.textContent = '';
         var b0 = [num(o.bf), num(o.bm)].filter(function (x) { return x != null; }), e0 = [num(o.ef), num(o.em)].filter(function (x) { return x != null; });
-        var pts = [{ n: 'Anlegen', t: a, v: b0.length ? Math.min.apply(null, b0) : null }];
+        var pts = [{ n: 'Anschließen', t: a, v: b0.length ? Math.min.apply(null, b0) : null }];
         o.zw.forEach(function (z, i) { pts.push({ n: 'Abfrage ' + (i + 1), t: mins(z.t), v: zwP(z) }); });
         pts.push({ n: 'Ende', t: e, v: e0.length ? Math.min.apply(null, e0) : null });
         var lines = [], warn = false, prev = null;
@@ -3595,11 +3620,11 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         h('div', { class: 'trupp-h' }, h('b', { text: tp[1] }), el), since, alarmBox,
         step(1, 'Auftrag des Trupps', [
           h('div', { class: 'fields' }, labeled('Auftrag wählen', aufSel), labeled('Erwartete Einsatzzeit', ezSel), aufFree)]),
-        step(2, 'Anlegen: Namen, Druck und Uhrzeit', [
+        step(2, 'Anschließen: Namen, Druck und Uhrzeit', [
           agtBox,
           PERS.map(function (pp) { return h('div', { class: 'atrow nm' }, h('div', { class: 'role', text: pp[1] }), nIn[pp[0]]); }),
           h('div', { class: 'whrow' }, PERS.map(function (pp) { return pCol(pp[1], o, 'b' + pp[0], function () { setTime('a', atf); }); })),
-          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen (wird mit dem ersten Druck gesetzt)', atf))]),
+          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anschließen (wird mit dem ersten Druck gesetzt)', atf))]),
         step(3, 'Einsatzziel erreicht (für den Rückzugsdruck)', [
           h('div', { class: 'whrow' }, pCol('Niedrigster Druck am Ziel', o, 'h')), rzBox]),
         step(4, 'Zwischenabfragen: niedrigster Druck im Trupp', [
@@ -3615,6 +3640,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       calc();
     }
     shown().forEach(build);
+    /* FwDV 7: Wer überwacht, gehört in die Dokumentation */
+    var maN = String(((d.crew || {})[ROLES[1]] || {}).n || '').trim();
+    c.append(h('div', { class: 'fields', style: 'margin-bottom:10px' }, labeled('Atemschutzüberwachung durch (Name)', textField('Atemschutzüberwachung durch', d.f, 'atue', { cap: 'words', names: true, ph: maN ? 'z. B. ' + maN + ' (Maschinist)' : 'Name' }))));
     c.append(tabs, menu, paneBox);
     drawTabs(); Object.keys(panes).forEach(function (k) { panes[k].hidden = k !== d.atTab; });
     return c;
@@ -3909,7 +3937,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* Vom Startbildschirm: Einsatz anlegen. Was vorher in der Toolbox eingetragen wurde (z. B. Gefahrgut, Atemschutz), bleibt im Einsatz. */
   function startEinsatz() {
     var d = S.e || (S.e = fresh());
-    if (!String(d.f.alarm || '').trim()) d.f.alarm = nowT();
+    if (!String(d.f.alarm || '').trim()) { d.f.alarm = nowT(); d.f.alarmAuto = true; }
     d.diary = d.diary || []; d.diary.push({ t: nowT(), x: 'Einsatz angelegt' });
     S.idle = false; S.idleTool = false; S.view = null; S.lagOpen = false; S.showAll = false; S.open = { 'sec-daten': true };
     save(); render(); openOnly('sec-daten');
@@ -3994,6 +4022,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     thl: ['Rettungsgeräte geprüft, Akkus geladen', 'Bindemittel und Verbrauchsmaterial ergänzt', 'Geräte gereinigt und verlastet', 'Tank gefüllt, Fahrzeug betankt']
   };
   function ebItems() { return EB[S.mode] || EB.brand; }
+  /* Einsatzstellenhygiene nach DGUV Information 205-035 */
+  var HYG = {
+    brand: ['Verschmutzte Einsatzkleidung an der Einsatzstelle ausgezogen und verpackt (Schwarz-Weiß-Trennung)', 'Hände, Gesicht und Hals an der Einsatzstelle gereinigt', 'Keine verschmutzte Kleidung im Mannschaftsraum, Kleidung zur Reinigung gegeben, nach dem Einsatz duschen'],
+    thl: ['Hände und Gesicht gereinigt', 'Mit Blut, Körperflüssigkeiten oder Betriebsstoffen verschmutzte Kleidung und Handschuhe getauscht und verpackt']
+  };
+  function belastend(d) { var p = (d.c || {})['Personen'] || [], r = (d.c || {})['Ergebnis'] || []; return p.indexOf('tot') >= 0 || r.indexOf('Person verstorben') >= 0; }
   function repSubj(d, zw) { return (zw ? 'Zwischenbericht ' : 'Einsatzbericht ') + 'Feuerwehr ' + wehr() + ' – ' + [d.f.nr, adr(d), d.f.datum].filter(Boolean).join(', '); }
   function docxName(cfg, d, zw) { return (zw ? 'Zwischenbericht_' : 'Einsatzbericht_') + String(d.f.nr || d.f.datum || cfg.label).replace(/[^A-Za-z0-9ÄÖÜäöüß.-]+/g, '-') + '.docx'; }
   /* Versand merken: steht im Verlauf, in der Prüfliste und im Bericht */
@@ -4005,7 +4039,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     out.push([!!adr(d), 'Einsatzort eingetragen', 'sec-daten']);
     out.push([!!String(f.nr || '').trim(), 'Einsatz-Nr. eingetragen', 'nr']);
     out.push([!!String(f.el || '').trim(), 'Einsatzleiter eingetragen', 'abs-1']);
-    out.push([((d.c || {})['Ergebnis'] || []).length > 0, 'Ergebnis gewählt', 'abs-1']);
+    var erg = (d.c || {})['Ergebnis'] || [], vl = (d.c || {})['Verletzte'] || [];
+    out.push([erg.length > 0, 'Ergebnis gewählt', 'abs-1']);
+    if (erg.some(function (x) { return /Übergabe/.test(x); })) out.push([!!String(f.ueb || '').trim(), 'Übergabe: an wen (Name, Dienststelle)', 'abs-1']);
+    if (vl.indexOf('Einsatzkräfte') >= 0) {
+      out.push([!!(d.uv && String(d.uv.n || '').trim() && String(d.uv.w || '').trim()), 'Unfall Einsatzkraft: Name und Hergang', 'abs-1']);
+      out.push([!!d.chk['uv:2'], 'Unfall an Wehrführung / Gemeinde gemeldet', 'abs-1']);
+    }
+    if (TRUPPS.some(function (tp) { return atUsed((d.at || {})[tp[0]]); })) out.push([!!String(f.atue || '').trim(), 'Atemschutzüberwachung: Name eingetragen', 'sec-atem']);
+    if (S.mode === 'brand' && !(erg.length === 1 && erg[0] === 'Fehlalarm')) out.push([!!(d.ex && (d.ex.none || (d.ex.p || []).length)), 'Exposition erfasst (Brandrauch)', 'abs-2']);
+    if (belastend(d)) out.push([!!d.chk['psnv:0'], 'PSNV für Einsatzkräfte angeboten', 'abs-2']);
     TRUPPS.forEach(function (tp) { var o = (d.at || {})[tp[0]]; if (o && o.a && !o.e) out.push([false, tp[1] + ' noch unter Atemschutz (Ende fehlt)', 'at:' + tp[0]]); });
     (d.nu || []).forEach(function (u) { if ((u.s || 0) < 2) out.push([false, ([u.w, u.fz].filter(Boolean).join(' ') || u.src || 'Einheit') + ': ' + ((u.s || 0) === 1 ? 'noch auf dem Weg' : 'noch nicht alarmiert'), 'sec-nachf']); });
     out.push([(d.lage || []).some(function (e) { return /Meldung Einsatzende/.test(e.x || ''); }), 'Meldung Einsatzende an die Leitstelle', 'lm-ende']);
@@ -4046,10 +4089,53 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     d.gs = d.gs || {};
     var gsBox = h('div', { class: 'fields gsbox' }, labeled('Beschädigtes Gerät', textField('Beschädigtes Gerät', d.gs, 'g', { ph: 'z. B. C-Schlauch, Rettungsschere' })), labeled('Was ist kaputt?', textField('Geräteschaden', d.gs, 's', { ph: 'z. B. Riss, undicht, Akku defekt' })));
     hooks.push(function () { gsBox.hidden = ((d.c || {})['Geräteschäden'] || []).indexOf('ja') < 0 && !(d.gs.g || d.gs.s); });
+    /* Unfall einer Einsatzkraft (DGUV Vorschrift 1, SGB VII): Name, Hergang, Erste Hilfe, Meldung */
+    d.uv = d.uv || {};
+    var uvBox = h('div', { class: 'gsbox uvbox' },
+      h('h4', { text: 'Unfall einer Einsatzkraft' }),
+      h('div', { class: 'fields' },
+        labeled('Verletzte Einsatzkraft (Name)', textField('Verletzte Einsatzkraft', d.uv, 'n', { cap: 'words', names: true })),
+        labeled('Was ist passiert? (Hergang, Uhrzeit)', textField('Unfallhergang', d.uv, 'w', { ph: 'z. B. 16:40 beim Schlauch auslegen gestürzt' })),
+        labeled('Verletzung', textField('Verletzung', d.uv, 'v', { ph: 'z. B. Schnittwunde linke Hand' }))),
+      h('div', null, [
+        checkRow(d, 'uv:0', 'Erste Hilfe geleistet und ins Verbandbuch eingetragen'),
+        checkRow(d, 'uv:1', 'Arzt aufgesucht (bei Dienstunfall: Durchgangsarzt)'),
+        checkRow(d, 'uv:2', 'Wehrführung / Gemeinde informiert, Unfallanzeige an die Unfallkasse Thüringen')]),
+      h('p', { class: 'sub', text: 'Auch kleine Verletzungen dokumentieren. Unfallanzeige ist Pflicht bei mehr als 3 Tagen Ausfall und muss innerhalb von 3 Tagen raus; das macht die Gemeinde als Träger der Feuerwehr.' }));
+    hooks.push(function () { uvBox.hidden = ((d.c || {})['Verletzte'] || []).indexOf('Einsatzkräfte') < 0 && !(d.uv.n || d.uv.w); });
+    /* Übergabe der Einsatzstelle: an wen, wann, mit welchen Hinweisen */
+    var uebBox = h('div', { class: 'fields' },
+      labeled('Einsatzstelle übergeben an (Name, Dienststelle)', textField('Übergeben an', d.f, 'ueb', { cap: 'words', ph: 'z. B. POK Müller, PI Hermsdorf / Eigentümer' })),
+      labeled('Übergabe (Uhrzeit)', timeField('Übergabe Uhrzeit', d.f, 'uebt')),
+      labeled('Hinweise bei der Übergabe', textField('Hinweise Übergabe', d.f, 'uebh', { ph: 'z. B. Wiederentzündung möglich, Brandstelle nicht betreten' })));
+    hooks.push(function () { var r = (d.c || {})['Ergebnis'] || []; uebBox.hidden = r.length === 1 && r[0] === 'Fehlalarm' && !d.f.ueb; });
     var note = h('textarea', { 'aria-label': 'Notiz', placeholder: 'Besonderheiten, Nachbereitung, offene Fragen', value: d.note || '', oninput: function () { d.note = note.value; save(); } });
-    c.append(gsBox, labeled('Notiz', note));
-    /* 2 Einsatzbereitschaft: alle Punkte oder die Uhrzeit hakt „Fahrzeug wieder einsatzbereit“ ab */
-    c.append(step(2, 'Einsatzbereitschaft herstellen', 'abs-2'), h('div', null, ebItems().map(function (t, i) { return checkRow(d, 'eb:' + i, t); })),
+    c.append(gsBox, uvBox, uebBox, labeled('Notiz', note));
+    /* 2 Nach dem Einsatz: Hygiene (DGUV Information 205-035), Exposition, PSNV, Einsatzbereitschaft */
+    d.ex = d.ex || { p: [], s: [] };
+    var exBox = h('div', { class: 'exbox' });
+    var exDraw = function () {
+      exBox.textContent = '';
+      var names = [];
+      ROLES.forEach(function (r) { var n = String(((d.crew || {})[r] || {}).n || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); });
+      TRUPPS.forEach(function (tp) { var o = (d.at || {})[tp[0]] || {}; ['nf', 'nm'].forEach(function (k) { var n = String(o[k] || '').trim(); if (n && names.indexOf(n) < 0) names.push(n); }); });
+      d.ex.p.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+      var tog = function (arr, v) { var i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); d.ex.none = false; save(); exDraw(); upd(); };
+      exBox.append(h('h4', { text: 'Exposition: Wer war Brandrauch oder Gefahrstoffen ausgesetzt?' }),
+        h('div', { class: 'chips' }, names.length ? names.map(function (n) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': d.ex.p.indexOf(n) >= 0 ? 'true' : 'false', onclick: function () { tog(d.ex.p, n); } }, n); }) : h('span', { class: 'sub', text: 'Namen aus der Besatzung erscheinen hier.' }),
+          h('button', { type: 'button', class: 'chip', 'aria-pressed': d.ex.none ? 'true' : 'false', onclick: function () { d.ex.none = !d.ex.none; if (d.ex.none) d.ex.p = []; save(); exDraw(); upd(); } }, 'niemand')),
+        h('div', { class: 'chips', style: 'margin-top:6px' }, ['Brandrauch', 'Gefahrstoff', 'Asbest / Mineralfasern', 'Sonstiges'].map(function (s) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': d.ex.s.indexOf(s) >= 0 ? 'true' : 'false', onclick: function () { tog(d.ex.s, s); } }, s); })),
+        h('div', { class: 'fields', style: 'margin-top:6px' }, labeled('Dauer und Umstände', textField('Exposition Umstände', d.ex, 'x', { ph: 'z. B. ca. 20 min im Brandrauch ohne Atemschutz (Maschinist, Pumpe)' }))),
+        h('p', { class: 'sub', text: 'Brandrauch gilt als krebserzeugend. Die Angaben gehören in die Dokumentation und können in die Expositionsdatenbank der DGUV (ZED) übertragen werden.' }));
+    };
+    exDraw(); hooks.push(function () { if (!exBox.contains(document.activeElement)) exDraw(); });
+    var hyg =HYG[S.mode] || HYG.brand;
+    c.append(step(2, 'Nach dem Einsatz: Hygiene und Einsatzbereitschaft', 'abs-2'),
+      h('h4', { text: 'Einsatzstellenhygiene' }), h('div', null, hyg.map(function (t, i) { return checkRow(d, 'hy:' + i, t); })),
+      exBox,
+      h('h4', { text: 'Belastende Einsätze' }), checkRow(d, 'psnv:0', 'PSNV für Einsatzkräfte angeboten (Nachgespräch, Ansprechpartner genannt)'),
+      h('p', { class: 'sub', text: 'Nach Einsätzen mit Toten, Kindern oder schwer Verletzten (DGUV Information 205-038).' }),
+      h('h4', { text: 'Einsatzbereitschaft' }), h('div', null, ebItems().map(function (t, i) { return checkRow(d, 'eb:' + i, t); })),
       h('div', { class: 'fields', style: 'margin-top:6px' }, labeled('Wieder einsatzbereit (Uhrzeit)', nowField(d, 'eb', 'Wieder einsatzbereit'))));
     /* 3 Prüfen */
     var chk = h('div', { class: 'abschk' });
@@ -4072,6 +4158,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     prev.addEventListener('toggle', function () { if (prev.open) pre.textContent = report(cfg, d, zw()); });
     var kurz = h('button', { type: 'button', class: 'chip', 'aria-pressed': S.repKurz !== false ? 'true' : 'false' }, 'Kurzbericht (nur Erledigtes)');
     kurz.onclick = function () { S.repKurz = S.repKurz === false; kurz.setAttribute('aria-pressed', S.repKurz !== false ? 'true' : 'false'); save(); if (prev.open) pre.textContent = report(cfg, d, zw()); };
+    var anonB = h('button', { type: 'button', class: 'chip', 'aria-pressed': S.repAnon ? 'true' : 'false' }, 'Ohne Daten Beteiligter');
+    anonB.onclick = function () { S.repAnon = !S.repAnon; anonB.setAttribute('aria-pressed', S.repAnon ? 'true' : 'false'); save(); if (prev.open) pre.textContent = report(cfg, d, zw()); };
     var shareB = h('button', { type: 'button', class: 'btn sharebtn' }, 'Bericht teilen');
     shareB.onclick = function () {
       var z = zw(), txt = report(cfg, d, z), subj = repSubj(d, z), file = null;
@@ -4108,7 +4196,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         h('button', { type: 'button', class: 'btn ghost', onclick: copyIt }, 'Kopieren'),
         h('button', { type: 'button', class: 'btn ghost', onclick: function () { var z = zw(); saveDocx(cfg, d, st, z); markSent(d, 'als Word-Datei gespeichert', z); } }, 'Word-Datei'),
         h('button', { type: 'button', class: 'btn ghost', onclick: mailIt }, 'E-Mail')),
-      to, h('div', { class: 'chips' }, kurz), prev, st);
+      to, h('div', { class: 'chips' }, kurz, anonB), prev, st,
+      h('p', { class: 'sub repdsg', text: 'Datenschutz: Der Bericht enthält personenbezogene Daten (Namen, Adressen, Verletzte). Nur an berechtigte Stellen schicken (z. B. Wehrführung, Gemeinde), nicht in Gruppenchats. „Ohne Daten Beteiligter“ lässt Melder, Namen und Kennzeichen Beteiligter weg.' }));
     /* 5 Einsatz beenden: abgesetzt ganz unten */
     var warn = h('p', { class: 'abswarn' });
     hooks.push(function () {
@@ -4245,7 +4334,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (d.lh && d.lh.length) L.push('Einsatzlage: ' + lageChain(d));
     L.push('Ort: ' + (f.ort || '') + (f.str ? '   Straße: ' + f.str : '') + '   Einsatzleiter: ' + (f.el || ''));
     if (f.txt) L.push('Alarmtext: ' + f.txt);
-    if (f.mel) L.push('Melder / Rückruf: ' + f.mel);
+    var anon = !!S.repAnon;
+    if (f.mel) L.push('Melder / Rückruf: ' + (anon ? '(weggelassen)' : f.mel));
     L.push('Alarm: ' + (f.alarm || '–') + '   Einsatz übernommen: ' + (f.aus || '–') + '   Eintreffen: ' + (f.an || '–') + '   Ende: ' + (f.ende || '–') + (f.eb ? '   Wieder einsatzbereit: ' + f.eb : ''));
     var dur = archMin({ e: d }); if (dur) L.push('Einsatzdauer (Alarm bis Ende): ' + durTxt(dur));
     if (d.sent && d.sent.t) L.push('Bericht zuletzt ' + (d.sent.zw ? '(Zwischenbericht) ' : '') + d.sent.how + ': ' + d.sent.t + ' Uhr');
@@ -4256,7 +4346,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     ['Erkundung', 'Personen', 'Ausbreitung', 'Weitere Gefahren'].forEach(function (k) { var s = chipTxt(d, k); if (s.length) L.push(k + ': ' + s.join(', ')); });
     if (f.pers) L.push('Personen (Anzahl / Hinweis): ' + f.pers);
     var bt = (d.bt || []).filter(function (o) { return o.kz || o.typ || o.p || o.an; });
-    if (bt.length) { L.push(''); L.push('BETEILIGTE FAHRZEUGE UND PERSONEN'); bt.forEach(function (o, i) { L.push((i + 1) + '. ' + [o.kz, o.typ, o.p, o.an ? 'übergeben an ' + o.an : ''].filter(Boolean).join(' | ')); }); }
+    if (bt.length) { L.push(''); L.push('BETEILIGTE FAHRZEUGE UND PERSONEN'); bt.forEach(function (o, i) { L.push((i + 1) + '. ' + [anon ? '' : o.kz, o.typ, anon ? (o.p ? 'Person (Name weggelassen)' : '') : o.p, o.an ? 'übergeben an ' + o.an : ''].filter(Boolean).join(' | ')); }); }
     var gm = gmLines(d);
     if (gm.ak.length || gm.ge.length) {
       L.push(''); L.push('GEFAHRENMATRIX (Gefährdete: Einsatzkräfte, Menschen, Tiere, Umwelt, Sachwerte)');
@@ -4278,9 +4368,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (d.f.wx) L.push('Wetter und Warnlage: ' + d.f.wx);
     if (d.loc && d.loc.lat != null) L.push('Standort: ' + d.loc.lat.toFixed(5) + ', ' + d.loc.lon.toFixed(5) + (d.loc.acc != null ? ' (± ' + Math.round(d.loc.acc) + ' m)' : '') + '  https://www.google.com/maps/search/?api=1&query=' + d.loc.lat.toFixed(5) + '%2C' + d.loc.lon.toFixed(5));
     var crew = ROLES.filter(function (r) { return d.crew[r] && d.crew[r].n; });
-    if (crew.length) { L.push(''); L.push('BESATZUNG'); L.push('Stärke: ' + crewCount(d).txt + ' (Gruppenführer / Mannschaft / Atemschutzgeräteträger)'); crew.forEach(function (r) { L.push(r + ': ' + d.crew[r].n + (d.crew[r].pa ? ' (AGT)' : '')); }); }
-    var tcr = totalCrew(d); if (tcr.any) L.push('Gesamtstärke vor Ort (eigene Besatzung und Einheiten vor Ort, Führer/Mannschaft/AGT): ' + tcr.txt);
-    if (d.nu && d.nu.length) { L.push(''); L.push('NACHGEFORDERTE EINHEITEN'); var uc = unitCrew(d); if (uc.any) L.push('Stärke nachgeforderter Kräfte (Führer/Mannschaft/AGT): ' + uc.txt); d.nu.forEach(function (u) { L.push((u.src ? u.src + ': ' : '') + [u.w || '–', u.fz || '–', 'Besatzung ' + (u.b || '–') + (u.agt ? ', AGT ' + u.agt : '')].join(' | ') + ' | ' + UST[u.s || 0][1] + (u.t1 ? ' (alarmiert/unterwegs ' + u.t1 + (u.t2 ? ', vor Ort ' + u.t2 : '') + ' Uhr)' : '')); }); }
+    if (crew.length) { L.push(''); L.push('BESATZUNG'); L.push('Stärke: ' + crewCount(d).txt + ' (Führung / Mannschaft / Gesamt)'); crew.forEach(function (r) { L.push(r + ': ' + d.crew[r].n + (d.crew[r].pa ? ' (AGT)' : '')); }); }
+    var tcr = totalCrew(d); if (tcr.any) L.push('Gesamtstärke vor Ort (eigene Besatzung und Einheiten vor Ort, Führung/Mannschaft/Gesamt): ' + tcr.txt);
+    if (d.nu && d.nu.length) { L.push(''); L.push('NACHGEFORDERTE EINHEITEN'); var uc = unitCrew(d); if (uc.any) L.push('Stärke nachgeforderter Kräfte (Führung/Mannschaft/Gesamt): ' + uc.txt); d.nu.forEach(function (u) { L.push((u.src ? u.src + ': ' : '') + [u.w || '–', u.fz || '–', 'Besatzung ' + (u.b || '–') + (u.agt ? ', AGT ' + u.agt : '')].join(' | ') + ' | ' + UST[u.s || 0][1] + (u.t1 ? ' (alarmiert/unterwegs ' + u.t1 + (u.t2 ? ', vor Ort ' + u.t2 : '') + ' Uhr)' : '')); }); }
     /* Abarbeitung: eine Liste (Vorgehen der Lage, Führung und Dokumentation, Einsatzende) */
     /* Kurzbericht (Standard): nur Erledigtes; vollständig: auch offene Punkte mit „[ ] –“ */
     var kurz = S.repKurz !== false, cl = curLage(d), printed = {}, grp = null;
@@ -4306,6 +4396,23 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var ebl = ebItems().map(function (t, i) { return d.chk['eb:' + i] ? '[x] ' + d.chk['eb:' + i] + '  ' + t : (kurz ? '' : '[ ] –      ' + t); }).filter(Boolean);
     if (ebl.length || d.f.eb) { L.push(''); L.push('EINSATZBEREITSCHAFT'); if (d.f.eb) L.push('Wieder einsatzbereit: ' + d.f.eb + ' Uhr'); L = L.concat(ebl); }
     if (d.gs && (d.gs.g || d.gs.s)) { L.push(''); L.push('GERÄTESCHADEN'); L.push('Gerät: ' + (d.gs.g || '–')); L.push('Schaden: ' + (d.gs.s || '–')); }
+    /* Übergabe, Unfall, Hygiene, Exposition, PSNV */
+    if (d.f.ueb || d.f.uebt || d.f.uebh) { L.push(''); L.push('ÜBERGABE DER EINSATZSTELLE'); L.push('An: ' + (d.f.ueb || '–') + (d.f.uebt ? ', ' + d.f.uebt + ' Uhr' : '')); if (d.f.uebh) L.push('Hinweise: ' + d.f.uebh); }
+    var uv = d.uv || {};
+    if (uv.n || uv.w || uv.v) {
+      L.push(''); L.push('UNFALL EINSATZKRAFT'); L.push('Name: ' + (uv.n || '–')); L.push('Hergang: ' + (uv.w || '–')); L.push('Verletzung: ' + (uv.v || '–'));
+      ['Erste Hilfe / Verbandbuch', 'Arzt / Durchgangsarzt', 'Wehrführung / Gemeinde informiert (Unfallanzeige)'].forEach(function (t, i) { L.push(mark(d.chk['uv:' + i]) + '  ' + t); });
+    }
+    var hyl = (HYG[S.mode] || HYG.brand).map(function (t, i) { return d.chk['hy:' + i] ? '[x] ' + d.chk['hy:' + i] + '  ' + t : (kurz ? '' : '[ ] –      ' + t); }).filter(Boolean);
+    if (hyl.length) { L.push(''); L.push('EINSATZSTELLENHYGIENE'); L = L.concat(hyl); }
+    var ex = d.ex || {};
+    if (ex.none || (ex.p || []).length || ex.x) {
+      L.push(''); L.push('EXPOSITION (BRANDRAUCH, GEFAHRSTOFFE)');
+      L.push(ex.none ? 'Niemand exponiert.' : 'Personen: ' + ((ex.p || []).join(', ') || '–'));
+      if ((ex.s || []).length) L.push('Art: ' + ex.s.join(', '));
+      if (ex.x) L.push('Dauer und Umstände: ' + ex.x);
+    }
+    if (d.chk['psnv:0'] || belastend(d)) { L.push(''); L.push('PSNV EINSATZKRÄFTE'); L.push(mark(d.chk['psnv:0']) + '  PSNV für Einsatzkräfte angeboten'); }
     /* Was früher in anderen Listen abgehakt wurde (ältere Einsätze, andere Einsatzart), geht nicht verloren */
     var extra = [];
     modesOrder().forEach(function (m) { checkItems(m).forEach(function (it) { if (d.chk[it[0]] && !printed[it[0]]) { printed[it[0]] = 1; extra.push(it); } }); });
@@ -4320,14 +4427,15 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       var any = TRUPPS.filter(function (t) { return atUsed(d.at[t[0]]); });
       if (any.length) {
         L.push(''); L.push('ATEMSCHUTZÜBERWACHUNG');
+        L.push('Überwachung durch: ' + (String(d.f.atue || '').trim() || '–'));
         any.forEach(function (t) {
           var o = d.at[t[0]];
           var au = [o.auf && o.auf !== 'Sonstiges' ? o.auf : (!o.auf && t[0] === 'SI' ? 'Sicherheitstrupp' : ''), o.ax || (o.auf === 'Sonstiges' ? 'Sonstiges' : '')].filter(Boolean).join(' – ');
-          L.push(t[1] + (au ? ' (Aufgabe: ' + au + ')' : '') + ': Anlegen ' + (o.a || '–') + ' | Rückzug ' + (o.r || '–') + ' | Ende ' + (o.e || '–') + ' | erwartete Einsatzzeit ' + (o.ez || 30) + ' min');
+          L.push(t[1] + (au ? ' (Aufgabe: ' + au + ')' : '') + ': Anschließen ' + (o.a || '–') + ' | Rückzug ' + (o.r || '–') + ' | Ende ' + (o.e || '–') + ' | erwartete Einsatzzeit ' + (o.ez || 30) + ' min');
           var sx = atStatus(o), hz = atZiel(o);
           if (hz != null) L.push('  Einsatzziel: niedrigster Druck ' + hz + ' bar' + (sx.rzv != null ? ', Rückzugsdruck ' + sx.rzv + ' bar' : ''));
           [['f', 'Truppführer'], ['m', 'Truppmann']].forEach(function (pp) {
-            L.push('  ' + pp[1] + ': ' + (o['n' + pp[0]] || '') + ' | Anlegen ' + (o['b' + pp[0]] || '–') + ' bar | Ende ' + (o['e' + pp[0]] || '–') + ' bar');
+            L.push('  ' + pp[1] + ': ' + (o['n' + pp[0]] || '') + ' | Anfangsdruck ' + (o['b' + pp[0]] || '–') + ' bar | Ende ' + (o['e' + pp[0]] || '–') + ' bar');
           });
           (o.zw || []).forEach(function (z, n) {
             var zp = zwP(z); if (z.t || zp != null) L.push('  Zwischenabfrage ' + (n + 1) + ' (' + (z.t || '–') + '): niedrigster Druck ' + (zp != null ? zp : '–') + ' bar');
@@ -4842,7 +4950,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     d.lg = id; d.lh = d.lh || []; d.lh.push({ t: nowT(), l: id });
     if (L.mode) S.mode = L.mode;
     /* Keine stille Vorbelegung mehr (L.pre): Angaben vor Ort trägt man in der Erkundung selbst ein */
-    if (!old && !String(d.f.alarm || '').trim()) d.f.alarm = nowT();
+    if (!old && !String(d.f.alarm || '').trim()) { d.f.alarm = nowT(); d.f.alarmAuto = true; }
     if (L.bahn && !d.bahn) bahnOn(d);
     var oldL = lageById(old);
     d.diary.push({ t: nowT(), x: oldL ? 'Lage geändert: ' + oldL.name + ' → ' + L.name : 'Einsatzlage festgelegt: ' + L.name });
@@ -5073,7 +5181,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (hs && d) {
       var tc = totalCrew(d);
       hs.hidden = !tc.any; hs.textContent = '';
-      if (tc.any) { hs.append(icon('people', 20), h('span', { text: tc.txt })); hs.setAttribute('aria-label', 'Gesamtstärke vor Ort: ' + tc.f + ' Führer, ' + tc.m + ' Mannschaft, ' + tc.a + ' Atemschutzgeräteträger. Eigene Besatzung plus Einheiten mit Status vor Ort.'); hs.title = 'Gesamtstärke vor Ort (Führer/Mannschaft/AGT): eigene Besatzung plus Einheiten mit Status grün'; }
+      if (tc.any) { hs.append(icon('people', 20), h('span', { text: tc.txt })); hs.setAttribute('aria-label', 'Gesamtstärke vor Ort: ' + tc.f + ' Führer, ' + tc.m + ' Mannschaft, ' + tc.a + ' Atemschutzgeräteträger. Eigene Besatzung plus Einheiten mit Status vor Ort.'); hs.title = 'Gesamtstärke vor Ort (Führung/Mannschaft/Gesamt, dazu AGT): eigene Besatzung plus Einheiten mit Status grün'; }
     }
     if (ha && d) {
       var al = CFG[S.mode].atem ? atAlerts(d) : [];
@@ -5243,7 +5351,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v27 · 05.12.2026';
+  var APPVER = 'v28 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
