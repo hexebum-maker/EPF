@@ -391,6 +391,9 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
 .mini.pin:disabled { opacity: .6; }
 .pinst:empty { display: none; }
 .pinst { margin-top: 6px; }
+.arch { display: grid; gap: 6px; }
+.archrow { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 6px 6px 12px; }
+.archrow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 details.more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 details.more > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; color: var(--muted); }
 details.more[open] > summary { margin-bottom: 8px; }
@@ -641,7 +644,13 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* Speicher nicht verfügbar */ }
     }
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* Speicher nicht verfügbar */ } try { refreshBadges(); headWx(); headStatus(); } catch (e) { /* Anzeige */ } }
+  function save() {
+    for (var tries = 0; tries < 12; tries++) {
+      try { localStorage.setItem(KEY, JSON.stringify(S)); break; } catch (e) {
+        /* Speicher voll: ältesten archivierten Einsatz entfernen und nochmal versuchen */
+        if (S.arch && S.arch.length) { var old = S.arch.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); } else break;
+      }
+    } try { refreshBadges(); headWx(); headStatus(); } catch (e) { /* Anzeige */ } }
   function D() {
     var d = S.e || (S.e = fresh());
     if (!d.lage) d.lage = [];
@@ -902,6 +911,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return h('div', { class: 'tf' }, i, b);
   }
   function upd() { tick.forEach(function (f) { f(); }); }
+  /* Druckfeld: Sobald ein Wert eingetragen wird und die Uhrzeit noch fehlt, wird „jetzt“ eingetragen */
+  function autoTime(inp, obj, key, tfBox) {
+    inp.addEventListener('input', function () {
+      if (!String(inp.value).trim() || String(obj[key] || '').trim()) return;
+      obj[key] = nowT();
+      var ti = tfBox && tfBox.querySelector('input'); if (ti) ti.value = obj[key];
+      save(); upd();
+    });
+    return inp;
+  }
   function armed(fn) {
     var t = null;
     return function (ev) {
@@ -918,6 +937,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
   function labeled(label, node) { return h('label', { class: 'fld' }, h('span', { text: label }), node); }
 
+  var CHIP_ONE = ['Tageszeit', 'Geräteschäden'];
   function chipGroup(d, g) {
     var sel = d.c[g[0]] || (d.c[g[0]] = []);
     var cx = d.cx || (d.cx = {});
@@ -931,8 +951,14 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         var b = h('button', { type: 'button', class: 'chip', 'aria-pressed': sel.indexOf(o) >= 0 }, o);
         b.onclick = function () {
           var i = sel.indexOf(o);
-          if (i < 0) sel.push(o); else sel.splice(i, 1);
-          b.setAttribute('aria-pressed', sel.indexOf(o) >= 0);
+          if (i >= 0) sel.splice(i, 1);
+          else {
+            /* Widersprüche vermeiden: „keine …“ schließt alles andere aus, Tageszeit/Geräteschäden nur eins */
+            var drop = CHIP_ONE.indexOf(g[0]) >= 0 ? function () { return true; } : /^keine/.test(o) ? function () { return true; } : function (v) { return /^keine/.test(v); };
+            for (var k = sel.length - 1; k >= 0; k--) if (drop(sel[k])) sel.splice(k, 1);
+            sel.push(o);
+          }
+          Array.prototype.forEach.call(row.querySelectorAll('.chips .chip'), function (x) { x.setAttribute('aria-pressed', sel.indexOf(x.textContent) >= 0); });
           if (free) free.hidden = sel.indexOf(sonst) < 0;
           if (g[0] === 'Nachforderung') nachfSync(d);
           save(); refsCheck();
@@ -2443,7 +2469,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     });
     (d.lage || []).forEach(function (e) { add(e.t, 'Lagemeldung', (e.x || '').split('\n')[0].slice(0, 120)); });
     (d.media || []).forEach(function (m) { add(m.t, 'Medien', (m.k === 'vid' ? 'Video' : 'Foto') + (m.c ? ': ' + m.c : '')); });
-    (d.diary || []).forEach(function (e) { add(e.t, 'Tagebuch', e.x); });
+    (d.diary || []).forEach(function (e) { if (e.k && f[e.k] === e.t) return; add(e.t, 'Tagebuch', e.x); });
     var mm = function (t) { var p = t.split(':'); return +p[0] * 60 + +p[1]; };
     var base = f.alarm && /^\d{1,2}:\d{2}$/.test(f.alarm) ? mm(f.alarm) : null;
     var key = function (v) { var m = mm(v.t); return base != null && m < base - 60 ? m + 1440 : m; };
@@ -2463,7 +2489,18 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           h('button', { type: 'button', class: 'x', 'aria-label': 'Eintrag löschen', onclick: armed(function () { d.diary.splice(idx, 1); save(); renderList(); }) }, '×')));
       })(d.diary[k], k);
     }
-    function addEntry(text) { if (!text) return; d.diary.push({ t: nowT(), x: text }); save(); renderList(); }
+    /* Schnelleinträge, die zugleich ein Zeitfeld setzen (falls noch leer) bzw. das Ergebnis ankreuzen */
+    var QF = { 'Eingetroffen': ['an', 'Eintreffzeit'], 'Einsatzende': ['ende', 'Einsatzende'] };
+    function addEntry(text) {
+      if (!text) return;
+      var en = { t: nowT(), x: text }, q = QF[text];
+      if (q && !String(d.f[q[0]] || '').trim()) {
+        d.f[q[0]] = en.t; en.k = q[0];
+        Array.prototype.forEach.call(document.querySelectorAll('input[aria-label="' + q[1] + '"]'), function (i) { i.value = en.t; });
+      }
+      if (text === 'Feuer aus' || text === 'Brandwache') { var r = d.c['Ergebnis'] || (d.c['Ergebnis'] = []); if (r.indexOf(text) < 0) r.push(text); Array.prototype.forEach.call(document.querySelectorAll('#sec-abschluss .chip'), function (b) { if (b.textContent === text) b.setAttribute('aria-pressed', 'true'); }); }
+      d.diary.push(en); save(); upd(); renderList();
+    }
     listHooks.push(renderList);
     c.append(h('div', { class: 'quick' }, cfg.hint.map(function (t) { return h('button', { type: 'button', class: 'chip', onclick: function () { addEntry(t); } }, t); })));
     var free = h('input', { type: 'text', placeholder: 'Eigene Meldung oder Maßnahme', 'aria-label': 'Eigene Meldung', onkeydown: function (e) { if (e.key === 'Enter') go.click(); } });
@@ -2548,19 +2585,21 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         zbox.textContent = '';
         o.zw.forEach(function (z, i) {
           var n = i + 1;
+          var ztf = timeField('Zwischenabfrage ' + n + ' Uhrzeit ' + tp[1], z, 't');
           zbox.append(h('div', { class: 'azw' },
             h('div', { class: 'azw-h' }, h('b', { text: 'Zwischenabfrage ' + n }),
               o.zw.length > 1 ? h('button', { type: 'button', class: 'x', 'aria-label': 'Zwischenabfrage ' + n + ' löschen ' + tp[1], onclick: armed(function () { o.zw.splice(i, 1); save(); renderZ(); calc(); }) }, '×') : null),
-            h('div', { class: 'fields' }, labeled('Uhrzeit', timeField('Zwischenabfrage ' + n + ' Uhrzeit ' + tp[1], z, 't'))),
+            h('div', { class: 'fields' }, labeled('Uhrzeit', ztf)),
             PERS.map(function (pp) {
               return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
-                textField('Zwischenabfrage ' + n + ' bar ' + pp[1] + ' ' + tp[1], z, pp[0], { cap: 'none', ph: 'bar', upd: true }));
+                autoTime(textField('Zwischenabfrage ' + n + ' bar ' + pp[1] + ' ' + tp[1], z, pp[0], { cap: 'none', ph: 'bar', upd: true }), z, 't', ztf));
             })));
         });
       }
       renderZ();
       var plus = h('button', { type: 'button', class: 'btn ghost', onclick: function () { o.zw.push({}); save(); renderZ(); calc(); } }, '+ Zwischenabfrage hinzufügen');
       function step(n, title, kids) { return h('div', { class: 'atstep' }, h('h4', null, h('span', { class: 'sn', text: String(n) }), title), kids); }
+      var atf = timeField('Anlegen Uhrzeit ' + tp[1], o, 'a');
       c.append(h('div', { class: 'trupp' },
         h('div', { class: 'trupp-h' }, h('b', { text: tp[1] }), el), since, alarmBox,
         step(1, 'Auftrag des Trupps', [
@@ -2569,9 +2608,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           PERS.map(function (pp) {
             return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
               textField('Name ' + pp[1] + ' ' + tp[1], o, 'n' + pp[0], { cap: 'words', ph: 'Name', names: true }),
-              textField('Anlegen bar ' + pp[1] + ' ' + tp[1], o, 'b' + pp[0], { cap: 'none', ph: 'bar beim Anlegen', upd: true }));
+              autoTime(textField('Anlegen bar ' + pp[1] + ' ' + tp[1], o, 'b' + pp[0], { cap: 'none', ph: 'bar beim Anlegen', upd: true }), o, 'a', atf));
           }),
-          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen', timeField('Anlegen Uhrzeit ' + tp[1], o, 'a'))),
+          h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen', atf)),
           h('div', { class: 'sub', style: 'margin:10px 0 4px;font-size:14px', text: 'Druck bei Erreichen des Einsatzziels (für den Rückzugsdruck):' }),
           PERS.map(function (pp) {
             return h('div', { class: 'atrow' }, h('div', { class: 'role', text: pp[1] }),
@@ -2667,10 +2706,38 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     });
     return c;
   }
+  /* „Neuer Einsatz“ löscht nicht mehr: Der bisherige Einsatz kommt ins Archiv (die letzten ARCH_MAX bleiben auf dem Gerät, mit Fotos) */
+  var ARCH_MAX = 10;
+  function hasData(d) { return !!d && ((d.diary || []).length || (d.lage || []).length || (d.media || []).length || d.lg || Object.keys(d.f || {}).some(function (k) { return k !== 'datum' && k !== 'temp' && k !== 'tempAuto' && String(d.f[k] || '').trim(); })); }
+  function archTitle(a) { var d = a.e || {}, L = lageById(d.lg); return [d.f && d.f.datum, d.f && d.f.alarm ? d.f.alarm + ' Uhr' : '', L ? L.name : CFG[a.mode] ? CFG[a.mode].label : '', adr(d)].filter(Boolean).join(' · '); }
+  function archPush(e, mode) {
+    if (!hasData(e)) { ((e && e.media) || []).forEach(function (m) { mDel(m.id); }); return; }
+    S.arch = S.arch || [];
+    S.arch.unshift({ at: new Date().toISOString(), mode: mode, e: e });
+    while (S.arch.length > ARCH_MAX) { var old = S.arch.pop(); ((old.e && old.e.media) || []).forEach(function (m) { mDel(m.id); }); }
+  }
   function newEinsatz() {
-    ((S.e && S.e.media) || []).forEach(function (m) { mDel(m.id); });
+    archPush(S.e, S.mode);
     S.e = fresh(); S.mode = 'brand'; S.lagOpen = false; S.showAll = false; S.open = { 'sec-daten': true };
     save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ }
+  }
+  function archOpen(i) {
+    var a = S.arch && S.arch[i]; if (!a) return;
+    S.arch.splice(i, 1);
+    archPush(S.e, S.mode);
+    S.e = a.e; S.mode = CFG[a.mode] ? a.mode : 'brand'; S.lagOpen = false;
+    save(); render(); try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ }
+  }
+  function archList() {
+    var box = h('div', { class: 'arch' });
+    var A = S.arch || [];
+    if (!A.length) { box.append(h('div', { class: 'empty', text: 'Noch keine früheren Einsätze.' })); return box; }
+    A.forEach(function (a, i) {
+      var b = h('button', { type: 'button', class: 'btn ghost' }, 'Öffnen');
+      b.onclick = armed(function () { archOpen(i); });
+      box.append(h('div', { class: 'archrow' }, h('span', { text: archTitle(a) || 'Einsatz ohne Angaben' }), b));
+    });
+    return box;
   }
   function backupName() { var d = S.e || {}; return 'Einsatzsicherung_' + String((d.f && (d.f.nr || d.f.datum)) || todayS()).replace(/[^A-Za-z0-9ÄÖÜäöüß.-]+/g, '-') + '_' + nowT().replace(':', '') + '.json'; }
   function backupTools(st) {
@@ -2683,9 +2750,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       var u = URL.createObjectURL(blob), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
       bst.textContent = 'Download gestartet: ' + name;
     };
-    var go = h('button', { type: 'button', class: 'btn ghost danger', hidden: true }, 'Jetzt laden (ersetzt den aktuellen Einsatz)');
+    var go = h('button', { type: 'button', class: 'btn ghost danger', hidden: true }, 'Jetzt laden (aktueller Einsatz kommt ins Archiv)');
     go.onclick = armed(function () {
       if (!pending) return;
+      archPush(S.e, S.mode);
       S.e = pending.e; if (CFG[pending.mode]) S.mode = pending.mode;
       (pending.names || []).forEach(function (n) { if (S.names.indexOf(n) < 0) S.names.push(n); });
       S.wehren = S.wehren || []; (pending.wehren || []).forEach(function (n) { if (S.wehren.indexOf(n) < 0) S.wehren.push(n); });
@@ -2724,7 +2792,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     var arm = null;
     var reset = h('button', { type: 'button', class: 'btn ghost danger' }, 'Neuer Einsatz');
     reset.onclick = function () {
-      if (!arm) { reset.textContent = 'Wirklich alles löschen?'; reset.classList.add('armed'); arm = setTimeout(function () { arm = null; reset.textContent = 'Neuer Einsatz'; reset.classList.remove('armed'); }, 4000); return; }
+      if (!arm) { reset.textContent = 'Nochmal tippen: Einsatz ins Archiv, neuen beginnen'; reset.classList.add('armed'); arm = setTimeout(function () { arm = null; reset.textContent = 'Neuer Einsatz'; reset.classList.remove('armed'); }, 4000); return; }
       clearTimeout(arm); newEinsatz();
     };
     function copyReport(zw) {
@@ -2760,14 +2828,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     c.append(labeled('E-Mail-Adresse für den Bericht (wird gemerkt)', mailIn));
     c.append(h('div', { class: 'tools', style: 'margin-top:14px' }, rep, wordB, mailB, reset, st));
     c.append(h('h3', { text: 'Zwischenbericht während des Einsatzes' }), h('p', { class: 'sub', text: 'Nimmt den aktuellen Stand mit Uhrzeit auf, ohne den Einsatz zu beenden.' }), h('div', { class: 'tools' }, zRep, zWord, zMail), out);
+    c.append(h('h3', { text: 'Frühere Einsätze (auf diesem Gerät)' }), h('p', { class: 'sub', text: '„Neuer Einsatz“ legt den bisherigen hier ab. Die letzten ' + ARCH_MAX + ' Einsätze bleiben mit Fotos erhalten. „Öffnen“ (zweimal tippen) holt einen zurück, der aktuelle kommt dafür ins Archiv.' }), archList());
     c.append(h('h3', { text: 'Datensicherung' }), h('p', { class: 'sub', text: 'Sichert alle Eingaben dieses Einsatzes als Datei (ohne Fotos und Videos, die über „Sichern“ bei den Fotos ablegen). Mit „Einsatz laden“ geht es auf einem anderen Gerät oder nach einem Datenverlust weiter.' }), backupTools(st));
     return c;
   }
 
+  /* Vorlagen: [Knopf, Überschrift, Zeilen]. Zeile mit „!“ bleibt auch leer stehen (zum Ausfüllen), sonst nur wenn Daten da sind. */
   var TPLS = [
-    ['Erste Lagemeldung', 'Erste Lagemeldung\nEinsatzstelle: \nLage: \nPersonen: \nGefahren: \nMaßnahmen eingeleitet: \nNachforderung: \n'],
-    ['Folgemeldung', 'Folgemeldung\nLage jetzt: \nBisher getan: \nPersonen: \nNeue Gefahren: \nNächste Maßnahmen: \nNachforderung / Kräfte: \n'],
-    ['Einsatzende', 'Meldung Einsatzende\nErgebnis: \nPersonen: \nÜbergabe an: \nKräfte rücken ab: \nEinsatzbereitschaft: \n']
+    ['Erste Lagemeldung', 'Erste Lagemeldung', ['!Einsatzstelle', '!Lage', '!Personen', 'Gefahren', '!Maßnahmen eingeleitet', 'Stärke vor Ort', 'Nachforderung']],
+    ['Folgemeldung', 'Folgemeldung', ['!Lage jetzt', '!Bisher getan', '!Personen', 'Neue Gefahren', '!Nächste Maßnahmen', 'Stärke vor Ort', 'Nachforderung']],
+    ['Einsatzende', 'Meldung Einsatzende', ['!Ergebnis', '!Personen', '!Übergabe an', '!Kräfte rücken ab', '!Einsatzbereitschaft']]
   ];
   function secLage(cfg, d) {
     var c = card('sec-lage', 'Lagemeldung', 'Erste Lagemeldung nach der Erkundung, danach Folgemeldungen und die Meldung zum Einsatzende. Vorlage wählen, ausfüllen, speichern.', true);
@@ -2799,16 +2869,23 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       })(d.lage[k], k);
     }
     listHooks.push(renderList);
-    function fillFrom(txt) {
-      var gm = gmLines(d), pers = (d.c['Personen'] || []).join(', ');
+    function fillFrom(t) {
+      var gm = gmLines(d), pers = chipTxt(d, 'Personen').join(', ');
       var nf = chipTxt(d, 'Nachforderung').filter(function (v) { return v !== 'keine'; });
-      var lageTxt = chipTxt(d, 'Lage bei Eintreffen').concat(chipTxt(d, 'Einsatzart'), chipTxt(d, 'Ausbreitung').filter(function (v) { return v !== 'keine'; }).map(function (v) { return 'Ausbreitung ' + v; }));
       var cl2 = curLage(d);
-      var map = { 'Einsatzstelle': adr(d), 'Lage': lageTxt.join(', '), 'Lage jetzt': [cl2 ? cl2.name : ''].concat(lageTxt).filter(Boolean).join(', '), 'Personen': [pers, d.f.pers].filter(Boolean).join(', '), 'Gefahren': gm.ak.concat(gm.ge).slice(0, 4).join('; '), 'Maßnahmen eingeleitet': chipTxt(d, 'Maßnahmen').join(', '), 'Nachforderung': nf.join(', ') };
-      return txt.split('\n').map(function (ln) { var k = ln.split(':')[0]; return map[k] && /:\s*$/.test(ln) ? ln.replace(/\s*$/, ' ') + map[k] : ln; }).join('\n');
+      var lageTxt = [cl2 ? cl2.name : ''].concat(chipTxt(d, 'Lage bei Eintreffen'), chipTxt(d, 'Ausbreitung').filter(function (v) { return v !== 'keine'; }).map(function (v) { return 'Ausbreitung ' + v; })).filter(Boolean).join(', ');
+      var tc = totalCrew(d), mass = chipTxt(d, 'Maßnahmen').join(', ');
+      var map = { 'Einsatzstelle': adr(d), 'Lage': lageTxt, 'Lage jetzt': lageTxt, 'Personen': [pers, d.f.pers].filter(Boolean).join(', '), 'Gefahren': gm.ak.concat(gm.ge).slice(0, 4).join('; '), 'Neue Gefahren': gm.ak.concat(gm.ge).slice(0, 4).join('; '), 'Maßnahmen eingeleitet': mass, 'Bisher getan': mass, 'Stärke vor Ort': tc.any ? tc.txt : '', 'Nachforderung': nf.join(', '), 'Ergebnis': chipTxt(d, 'Ergebnis').join(', ') };
+      var out = ['Hier HLF 10 Tautenhain – ' + t[1] + ' ' + nowT() + ' Uhr'];
+      t[2].forEach(function (k) {
+        var must = k.charAt(0) === '!'; if (must) k = k.slice(1);
+        var v = map[k] || '';
+        if (v || must) out.push(k + ': ' + v);
+      });
+      return out.join('\n') + '\n';
     }
     var tpl = TPLS.map(function (t) { return h('button', { type: 'button', class: 'chip', onclick: function () {
-      ta.value += (ta.value && !/\n$/.test(ta.value) ? '\n' : '') + fillFrom(t[1]);
+      ta.value += (ta.value && !/\n$/.test(ta.value) ? '\n' : '') + fillFrom(t);
       d.draft = ta.value; save(); ta.focus();
     } }, t[0]); });
     var go = h('button', { type: 'button', class: 'btn', onclick: function () {
@@ -3448,7 +3525,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     S.lagOpen = false;
     save(); render();
     /* Erste Lage: im Bereich „Alarm“ bleiben, damit der Einsatzort gleich eingetragen werden kann. Lagewechsel: zur Taktik. */
-    if (!oldL || L.gen) { openOnly('sec-daten'); window.requestAnimationFrame(function () { var o = document.querySelector('#sec-daten .fields input'); if (o && !String(d.f.ort || '').trim()) try { o.focus({ preventScroll: true }); } catch (e) { /* kein Fokus */ } }); }
+    if (!oldL || L.gen) openOnly('sec-daten');
     else openOnly('sec-taktik');
   }
   function lageBox(d) {
@@ -3636,8 +3713,41 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       var was = ha.hidden;
       ha.hidden = !al.length; ha.textContent = al.length ? 'Atemschutz: ' + al.join(' · ') : '';
       if (was !== ha.hidden) topH();
+      atSignal(al, d);
     }
   }
+  /* ---------- Atemschutz-Signal: Vibration + Ton bei neuer Meldung, Wiederholung jede Minute; Bildschirm bleibt an ---------- */
+  var AT_SEEN = {}, AT_LAST = 0, ACTX = null, WLOCK = null;
+  function audioUnlock() {
+    try { if (!ACTX) ACTX = new (window.AudioContext || window.webkitAudioContext)(); if (ACTX.state === 'suspended') ACTX.resume(); } catch (e) { /* kein Ton möglich */ }
+  }
+  document.addEventListener('pointerdown', audioUnlock, { passive: true });
+  function beep() {
+    if (!ACTX) return;
+    try {
+      var t = ACTX.currentTime;
+      [0, 0.35, 0.7].forEach(function (o) {
+        var os = ACTX.createOscillator(), g = ACTX.createGain();
+        os.type = 'square'; os.frequency.value = 1400; g.gain.value = 0.25;
+        os.connect(g); g.connect(ACTX.destination); os.start(t + o); os.stop(t + o + 0.22);
+      });
+    } catch (e) { /* kein Ton */ }
+  }
+  function atSignal(al, d) {
+    var now = Date.now(), neu = al.some(function (x) { return !AT_SEEN[x]; });
+    var seen = {}; al.forEach(function (x) { seen[x] = 1; }); AT_SEEN = seen;
+    if (al.length && (neu || now - AT_LAST > 60000)) {
+      AT_LAST = now;
+      try { if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]); } catch (e) { /* kein Vibrieren */ }
+      beep();
+    }
+    var run = TRUPPS.some(function (tp) { var o = d.at && d.at[tp[0]]; return o && atStatus(o).run; });
+    if (run && !WLOCK && navigator.wakeLock && document.visibilityState === 'visible') {
+      WLOCK = 'wait';
+      navigator.wakeLock.request('screen').then(function (l) { WLOCK = l; l.addEventListener('release', function () { WLOCK = null; }); }, function () { WLOCK = null; });
+    } else if (!run && WLOCK && WLOCK !== 'wait') { try { WLOCK.release(); } catch (e) { /* schon frei */ } WLOCK = null; }
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { try { clock(); upd(); } catch (e) { /* später */ } } });
   function clock() {
     document.getElementById('clock').textContent = nowT();
     document.getElementById('cdate').textContent = new Date().toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -3649,7 +3759,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
 
   document.getElementById('hwx').addEventListener('click', function () { openSub('sec-wetter'); });
   document.getElementById('hstr').addEventListener('click', function () { openOnly('sec-nachf'); });
-  (function () { var hn = document.getElementById('hnew'); hn.setAttribute('aria-label', 'Neuer Einsatz: löscht alle Eingaben, zweimal tippen'); hn.addEventListener('click', armed(function () { hn.textContent = 'Neuer Einsatz'; hn.classList.remove('armed'); newEinsatz(); })); })();
+  (function () { var hn = document.getElementById('hnew'); hn.setAttribute('aria-label', 'Neuer Einsatz: der bisherige kommt ins Archiv (Abschluss), zweimal tippen'); hn.addEventListener('click', armed(function () { hn.textContent = 'Neuer Einsatz'; hn.classList.remove('armed'); newEinsatz(); })); })();
   (function () { var cb = document.querySelector('.clockbox'); if (cb) { cb.setAttribute('role', 'button'); cb.setAttribute('tabindex', '0'); cb.setAttribute('aria-label', 'Nach oben'); cb.style.cursor = 'pointer'; var up = function () { try { window.scrollTo(0, 0); } catch (e) { /* kein Scrollen */ } }; cb.addEventListener('click', up); cb.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); up(); } }); } })();
   document.getElementById('halarm').addEventListener('click', function () { openSub('sec-atem'); });
   var scrolledOn = false;
