@@ -1350,7 +1350,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (QRJS) return QRJS;
     QRJS = new Promise(function (ok, no) {
       var sc = document.createElement('script');
-      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';
+      sc.src = 'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js';
       sc.onload = function () { window.jsQR ? ok(window.jsQR) : no(new Error('jsQR')); };
       sc.onerror = function () { QRJS = null; no(new Error('jsQR')); };
       document.head.append(sc);
@@ -3283,4 +3283,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
 })();
 </script>
 
+<script>
+  /* Offline-Betrieb: Service Worker anmelden (nur bei https, z. B. GitHub Pages) */
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* ohne Offline-Betrieb weiter */ });
+    });
+  }
+</script>
 </body></html>
