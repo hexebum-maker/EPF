@@ -3059,12 +3059,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           PERS.map(function (pp) { return h('div', { class: 'atrow nm' }, h('div', { class: 'role', text: pp[1] }), nIn[pp[0]]); }),
           h('div', { class: 'whrow' }, PERS.map(function (pp) { return pCol(pp[1], o, 'b' + pp[0], function () { setTime('a', atf); }); })),
           h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Uhrzeit Anlegen (wird mit dem ersten Druck gesetzt)', atf))]),
-        step(3, 'Zwischenabfragen: niedrigster Druck im Trupp', [
+        step(3, 'Einsatzziel erreicht (für den Rückzugsdruck)', [
+          h('div', { class: 'whrow' }, pCol('Niedrigster Druck am Ziel', o, 'h')), rzBox]),
+        step(4, 'Zwischenabfragen: niedrigster Druck im Trupp', [
           zlist,
           h('div', { class: 'whrow' }, h('div', { class: 'whcol' }, h('b', { text: 'Niedrigster Druck' }), zwWheel)),
           h('div', { class: 'tools' }, zwSave)]),
-        step(4, 'Einsatzziel erreicht (für den Rückzugsdruck)', [
-          h('div', { class: 'whrow' }, pCol('Niedrigster Druck am Ziel', o, 'h')), rzBox]),
         step(5, 'Rückzug und Ende', [
           h('div', { class: 'fields' }, labeled('Uhrzeit Rückzug', rtf), labeled('Uhrzeit Ende (wird mit dem ersten Enddruck gesetzt)', etf)),
           h('div', { class: 'whrow' }, PERS.map(function (pp) { return pCol(pp[1] + ' Ende', o, 'e' + pp[0], function () { setTime('e', etf); }); }))]),
@@ -4348,7 +4348,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v18 · 05.12.2026';
+  var APPVER = 'v19 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
