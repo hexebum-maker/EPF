@@ -3717,11 +3717,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     }
   }
   /* ---------- Atemschutz-Signal: Vibration + Ton bei neuer Meldung, Wiederholung jede Minute; Bildschirm bleibt an ---------- */
-  var AT_SEEN = {}, AT_LAST = 0, ACTX = null, WLOCK = null;
+  var AT_SEEN = {}, AT_LAST = 0, ACTX = null, WLOCK = null, TAPPED = false;
   function audioUnlock() {
+    TAPPED = true;
     try { if (!ACTX) ACTX = new (window.AudioContext || window.webkitAudioContext)(); if (ACTX.state === 'suspended') ACTX.resume(); } catch (e) { /* kein Ton möglich */ }
   }
-  document.addEventListener('pointerdown', audioUnlock, { passive: true });
+  document.addEventListener('pointerdown', function () { var first = !TAPPED; audioUnlock(); if (first) { try { headStatus(); } catch (e) { /* später */ } } }, { passive: true });
   function beep() {
     if (!ACTX) return;
     try {
@@ -3735,8 +3736,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
   function atSignal(al, d) {
     var now = Date.now(), neu = al.some(function (x) { return !AT_SEEN[x]; });
-    var seen = {}; al.forEach(function (x) { seen[x] = 1; }); AT_SEEN = seen;
-    if (al.length && (neu || now - AT_LAST > 60000)) {
+    /* Vor dem ersten Antippen erlaubt das Handy weder Ton noch Vibration: Meldung bleibt dann „neu“ bis zum ersten Tippen */
+    if (TAPPED) { var seen = {}; al.forEach(function (x) { seen[x] = 1; }); AT_SEEN = seen; }
+    if (TAPPED && al.length && (neu || now - AT_LAST > 60000)) {
       AT_LAST = now;
       try { if (navigator.vibrate) navigator.vibrate([500, 200, 500, 200, 500]); } catch (e) { /* kein Vibrieren */ }
       beep();
