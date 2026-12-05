@@ -1034,7 +1034,8 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   var PN_ACTIVE = null, PN_REDRAW = null;
   /* Tippen außerhalb der Personen-Auswahl blendet − / + aus */
   document.addEventListener('pointerdown', function (e) {
-    if (!PN_ACTIVE || (e.target && e.target.closest && e.target.closest('.pcnt'))) return;
+    /* Nur ein Tipp auf einen Knopf der Personen-Auswahl lässt − / + stehen; jeder andere Tipp (auch in die Lücken dazwischen) blendet aus */
+    if (!PN_ACTIVE || (e.target && e.target.closest && e.target.closest('.pcnt button'))) return;
     PN_ACTIVE = null; if (PN_REDRAW) PN_REDRAW();
   }, true);
   function checkRow(d, id, text) {
