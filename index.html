@@ -1595,12 +1595,22 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       save(); show();
       st.textContent = 'Übernommen um ' + g.t + ' Uhr und im Tagebuch vermerkt.';
     }
+    var delBtn = h('button', { type: 'button', class: 'btn ghost', 'aria-label': 'Tafel löschen: Kemler-Zahl und UN-Nummer leeren' }, 'Tafel löschen');
+    delBtn.addEventListener('click', armed(function () {
+      var alt = (g.k || '') + ' / ' + (g.u || '');
+      kIn.value = uIn.value = ''; g.k = ''; g.u = ''; g.t = '';
+      if (alt !== ' / ') d.diary.push({ t: nowT(), x: 'Warntafel-Eintrag gelöscht (' + alt + ')' });
+      info.textContent = ''; infoFor = null;
+      save(); show();
+      delBtn.textContent = 'Tafel löschen'; delBtn.classList.remove('armed'); delBtn.setAttribute('aria-label', 'Tafel löschen: Kemler-Zahl und UN-Nummer leeren');
+      st.textContent = 'Tafel gelöscht.';
+    }));
     show();
     if (navigator.onLine !== false) unList().then(function () { show(); }, function () { /* später */ });
     return h('div', { class: 'scan' },
       h('div', { class: 'tools' },
         canCam() ? h('button', { type: 'button', class: 'btn', onclick: function () { st.textContent = ''; plateScan(onHit); } }, 'Tafel live scannen') : h('span', { class: 'sub', text: 'Live-Scan braucht die Kamera. Bitte die Zahlen eintippen.' }),
-        st),
+        delBtn, st),
       h('div', { class: 'status', text: 'Kamera auf die orange Tafel halten. Die Zahlen werden auf dem Handy erkannt, danach fragt die App zur Bestätigung und sucht den Stoff heraus. Beim ersten Mal ist Internet nötig.' }),
       h('div', { class: 'two' }, labeled('Kemler-Zahl (oben)', kIn), labeled('UN-Nummer (unten)', uIn)),
       out);
