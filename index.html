@@ -431,6 +431,16 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
 .crew input.act { outline: 2px solid var(--accent); outline-offset: 1px; }
 .namesel { margin: 4px 0 12px; display: grid; gap: 8px; }
 .namesel .chip.del { border-style: dashed; }
+.lsframe.pl { width: min(82vw, 96vh, 440px); aspect-ratio: 4 / 3; border-radius: 10px; }
+.lsconf { position: absolute; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); background: rgba(20,22,26,.94); color: #fff; border-radius: 14px; padding: 16px; display: grid; gap: 12px; justify-items: center; text-align: center; }
+.lsconf[hidden], .lsmsg[hidden], .lsx[hidden] { display: none; }
+.lsq { font-size: 18px; font-weight: 700; }
+.lsplate { font-size: 34px; min-width: 150px; }
+.lsname { font-size: 17px; font-weight: 600; }
+.lsbtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.gginfo { display: grid; gap: 8px; }
+.ggrow { display: grid; gap: 2px; padding: 8px 10px; border-left: 4px solid #f28c00; background: var(--chip); border-radius: 6px; }
+.ggwiki p { margin: 4px 0 8px; }
 </style>
 
 <div class="top"><div class="top-in">
@@ -1383,16 +1393,145 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     };
     return h('label', { class: 'btn pick' + (ghost ? ' ghost' : '') }, label, i);
   }
-  function readPlate(blob) {
-    var prompt = 'Das Bild zeigt eine orangefarbene Warntafel (Gefahrguttafel nach ADR) oder einen Ausschnitt davon. ' +
-      'Lies zwei Werte: "kemler" ist die obere Zahl (2 oder 3 Ziffern, eventuell mit einem X davor), "un" ist die untere vierstellige UN-Nummer. ' +
-      'Rate nichts: ist ein Wert nicht sicher lesbar oder fehlt er (zum Beispiel bei einer Tafel ohne Nummern), gib dafür null an. ' +
-      'Antworte nur mit einem JSON-Objekt der Form {"kemler": "33", "un": "1203"}.';
-    return SMP.json(prompt, { images: blob, modelTier: 'default', cache: false });
+  /* ---------- Warntafel live lesen: Texterkennung auf dem Gerät (Tesseract.js) ---------- */
+  var TESS = null;
+  function loadTess() {
+    if (TESS) return TESS;
+    TESS = new Promise(function (ok, no) {
+      var go = function () {
+        window.Tesseract.createWorker('eng', 1).then(function (w) {
+          return w.setParameters({ tessedit_char_whitelist: '0123456789X', tessedit_pageseg_mode: '7' }).then(function () { ok(w); });
+        }).catch(no);
+      };
+      if (window.Tesseract) { go(); return; }
+      var sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+      sc.onload = go; sc.onerror = function () { no(new Error('tess')); };
+      document.head.append(sc);
+    });
+    TESS.catch(function () { TESS = null; });
+    return TESS;
+  }
+  /* Obere oder untere Tafelhälfte ausschneiden, Rand weglassen, schwarz/weiß machen */
+  function plateHalf(src, top) {
+    var W = src.width, H = src.height, mx = W * 0.12, my = H * 0.07;
+    var sw = W - 2 * mx, sy = top ? my : H / 2 + my * 0.6, sh = H / 2 - my * 1.6;
+    var c = document.createElement('canvas'); c.width = 360; c.height = Math.round(360 * sh / sw);
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(src, mx, sy, sw, sh, 0, 0, c.width, c.height);
+    var img = x.getImageData(0, 0, c.width, c.height), p = img.data, sum = 0, i;
+    for (i = 0; i < p.length; i += 4) sum += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+    var thr = sum / (p.length / 4) * 0.6;
+    for (i = 0; i < p.length; i += 4) { var v = (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) < thr ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+  function plateScan(onHit) {
+    var md = navigator.mediaDevices, stream = null, timer = null, closed = false, last = '', busy = false, paused = false;
+    var video = h('video', { playsinline: true, muted: true, autoplay: true, 'aria-label': 'Kameravorschau' });
+    var frame = h('div', { class: 'lsframe pl' });
+    var msg = h('div', { class: 'lsmsg', 'aria-live': 'polite', text: 'Kamera startet …' });
+    var conf = h('div', { class: 'lsconf', hidden: true });
+    function key(e) { if (e.key === 'Escape') close(); }
+    function close() {
+      closed = true; clearInterval(timer);
+      if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+      video.srcObject = null; ov.remove(); document.removeEventListener('keydown', key);
+    }
+    var xBtn = h('button', { type: 'button', class: 'btn lsx', onclick: close }, 'Abbrechen');
+    var ov = h('div', { class: 'lsov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Warntafel scannen' }, video, frame, msg, conf, xBtn);
+    document.body.append(ov); document.addEventListener('keydown', key);
+    function ask(k, u) {
+      paused = true; msg.hidden = true; xBtn.hidden = true; conf.hidden = false; conf.textContent = '';
+      var nm = unLocal(u);
+      conf.append(h('div', { class: 'lsq', text: 'Tafel erkannt. Stimmt das?' }),
+        h('div', { class: 'plate lsplate', 'aria-label': 'Gefahrnummer ' + k + ', UN-Nummer ' + u }, h('span', { text: k }), h('span', { text: u })),
+        nm ? h('div', { class: 'lsname', text: nm[0][2] }) : null,
+        h('div', { class: 'lsbtns' },
+          h('button', { type: 'button', class: 'btn', onclick: function () { close(); onHit(k, u); } }, 'Ja, übernehmen'),
+          h('button', { type: 'button', class: 'btn ghost', onclick: function () { last = ''; paused = false; conf.hidden = true; msg.hidden = false; xBtn.hidden = false; msg.textContent = 'Tafel in den Rahmen halten …'; } }, 'Nochmal scannen'),
+          h('button', { type: 'button', class: 'btn ghost', onclick: close }, 'Selbst eintippen')));
+    }
+    if (!(md && md.getUserMedia)) { msg.textContent = 'Kamera ist hier nicht verfügbar. Bitte die Zahlen eintippen.'; return; }
+    msg.textContent = 'Texterkennung wird geladen …';
+    var worker = null;
+    loadTess().then(function (w) { worker = w; if (!closed && !paused) msg.textContent = 'Tafel in den Rahmen halten, ruhig halten.'; }, function () {
+      msg.textContent = 'Texterkennung nicht verfügbar (beim ersten Mal ist Internet nötig). Bitte die Zahlen eintippen.';
+    });
+    md.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }).then(function (s) {
+      if (closed) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = s; video.srcObject = s;
+      var pl = video.play(); if (pl && pl.catch) pl.catch(function () { /* Autoplay */ });
+      var cv = document.createElement('canvas');
+      timer = setInterval(function () {
+        if (busy || closed || paused || !worker || video.readyState < 2 || !video.videoWidth) return;
+        busy = true;
+        try {
+          /* Bildschirm-Rahmen in Video-Koordinaten umrechnen (Video füllt den Bildschirm, object-fit: cover) */
+          var vw = video.videoWidth, vh = video.videoHeight, ob = ov.getBoundingClientRect(), fb = frame.getBoundingClientRect();
+          var k = Math.max(ob.width / vw, ob.height / vh);
+          var sw = fb.width / k, sh = fb.height / k, sx = vw / 2 + (fb.left + fb.width / 2 - ob.width / 2) / k - sw / 2, sy = vh / 2 + (fb.top + fb.height / 2 - ob.height / 2) / k - sh / 2;
+          cv.width = 400; cv.height = Math.round(400 * sh / sw);
+          cv.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
+        } catch (e) { busy = false; return; }
+        var a = plateHalf(cv, true), b = plateHalf(cv, false);
+        worker.recognize(a).then(function (ra) {
+          return worker.recognize(b).then(function (rb) {
+            if (closed || paused) return;
+            var kk = String(ra.data.text || '').toUpperCase().replace(/[^0-9X]/g, ''), uu = String(rb.data.text || '').replace(/\D/g, '');
+            var okK = /^X?[2-9][0-9]{1,2}$/.test(kk), okU = /^[0-3][0-9]{3}$/.test(uu);
+            if (okK && okU) {
+              var id = kk + '/' + uu;
+              if (id === last) { ask(kk, uu); return; }
+              last = id; msg.textContent = 'Erkenne ' + kk + ' / ' + uu + ' … ruhig halten';
+            } else if (okU || okK) msg.textContent = 'Fast … Tafel ganz in den Rahmen, gerade halten.';
+          });
+        }).catch(function () { /* nächstes Bild */ }).then(function () { busy = false; });
+      }, 350);
+    }, function (err) {
+      msg.textContent = err && err.name === 'NotAllowedError' ? 'Kamerazugriff verweigert. In den Einstellungen die Kamera für diese App erlauben.' : 'Kamera nicht verfügbar (' + ((err && err.name) || 'Fehler') + ').';
+    });
+  }
+
+  /* ---------- Stoff nachschlagen: Liste der UN-Nummern (Wikipedia), einmal laden, dann offline ---------- */
+  var UNL = null, UNLP = null, UNKEY = 'epf-unliste-v1', SUMC = {};
+  function unClean(s) {
+    return String(s || '').replace(/<ref[^>]*\/>/g, '').replace(/<ref[\s\S]*?<\/ref>/g, '').replace(/\{\{[^}]*\}\}/g, '')
+      .replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, '$2').replace(/\[\[([^\]]*)\]\]/g, '$1').replace(/'''?/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function unLocal(u) {
+    if (!UNL) { try { var raw = localStorage.getItem(UNKEY); if (raw) UNL = JSON.parse(raw).m; } catch (e) { UNL = null; } }
+    return UNL && UNL[u] ? UNL[u] : null;
+  }
+  function unList() {
+    if (unLocal('1203')) return Promise.resolve(UNL);
+    if (UNLP) return UNLP;
+    UNLP = fetch('https://de.wikipedia.org/w/api.php?action=parse&page=Liste_der_UN-Nummern&prop=wikitext&format=json&formatversion=2&origin=*').then(function (r) {
+      if (!r.ok) throw new Error('wiki'); return r.json();
+    }).then(function (j) {
+      var m = {};
+      String(j.parse.wikitext).split('\n').forEach(function (line) {
+        var a = line.match(/^\|\s*(\d{4})\s*\|\|(.*?)\|\|(.*?)\|\|(.*)$/); if (!a) return;
+        var lk = a[4].match(/\[\[([^\]|#]+)/);
+        (m[a[1]] = m[a[1]] || []).push([unClean(a[2]), unClean(a[3]), unClean(a[4]), lk ? lk[1].trim() : '']);
+      });
+      if (!m['1203']) throw new Error('format');
+      UNL = m;
+      try { localStorage.setItem(UNKEY, JSON.stringify({ t: Date.now(), m: m })); } catch (e) { /* Speicher voll: nur für diese Sitzung */ }
+      return m;
+    }).catch(function (e) { UNLP = null; throw e; });
+    return UNLP;
+  }
+  function wikiSummary(title) {
+    if (SUMC[title]) return SUMC[title];
+    SUMC[title] = fetch('https://de.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_'))).then(function (r) {
+      if (!r.ok) throw new Error('sum'); return r.json();
+    }).catch(function (e) { delete SUMC[title]; throw e; });
+    return SUMC[title];
   }
   function ggScan(d) {
-    var g = d.gg, st = h('span', { class: 'status', 'aria-live': 'polite' }), prev = h('div'), out = h('div', { class: 'out', 'aria-live': 'polite' });
-    var hint = h('div', { class: 'status' });
+    var g = d.gg, st = h('span', { class: 'status', 'aria-live': 'polite' }), out = h('div', { class: 'out', 'aria-live': 'polite' });
+    var info = h('div', { class: 'gginfo', 'aria-live': 'polite' }), infoFor = null;
     var kIn = h('input', { type: 'text', inputmode: 'text', autocapitalize: 'characters', autocomplete: 'off', value: g.k || '', 'aria-label': 'Kemler-Zahl', placeholder: 'z. B. 33' });
     var uIn = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', value: g.u || '', 'aria-label': 'UN-Nummer', placeholder: 'z. B. 1203' });
     function show() {
@@ -1402,41 +1541,67 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       if (u) {
         if (u.length !== 4) out.append(h('div', { class: 'warnline', text: 'Die UN-Nummer hat 4 Ziffern.' }));
         else {
-          var nm = UNS[u];
-          out.append(h('div', { class: 'big', text: 'UN ' + u + ': ' + (nm || 'nicht in der Kurzliste, bitte nachschlagen') }));
-          out.append(h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
-            ext(wikiUrl(u), 'UN ' + u + ' nachschlagen (Liste ' + wikiUrl(u).slice(-12).replace('_to_', ' bis ') + ')'),
-            ext('https://www.dguv.de/ifa/gestis/gestis-stoffdatenbank/index.jsp', 'GESTIS-Stoffdatenbank')));
+          var nm = UNS[u], ls = unLocal(u);
+          out.append(h('div', { class: 'big', text: 'UN ' + u + ': ' + (ls ? ls.map(function (x) { return x[2]; }).join(' / ') : (nm || (navigator.onLine === false ? 'nicht in der Kurzliste, offline nicht nachschlagbar' : 'wird nachgeschlagen …'))) }));
+          out.append(info);
+          lookup(u);
         }
-      }
+      } else { info.textContent = ''; infoFor = null; }
+    }
+    /* Stoffdaten aus der UN-Liste und Kurzinfo aus Wikipedia anzeigen */
+    function lookup(u) {
+      if (infoFor === u + '|' + g.k) return;
+      infoFor = u + '|' + g.k; info.textContent = '';
+      var links = h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
+        ext('https://www.dguv.de/ifa/gestis/gestis-stoffdatenbank/index.jsp', 'GESTIS-Stoffdatenbank'),
+        ext('https://de.wikipedia.org/wiki/Liste_der_UN-Nummern', 'Liste der UN-Nummern'));
+      unList().then(function (m) {
+        if (infoFor !== u + '|' + g.k) return;
+        var rows = m[u];
+        if (!rows) { info.append(h('div', { class: 'warnline', text: 'UN ' + u + ' steht nicht in der Liste. Zahl prüfen, sonst in GESTIS oder ERI-Karte nachschlagen.' }), links); return; }
+        var head = out.querySelectorAll('.big'); if (head.length) head[head.length - 1].textContent = 'UN ' + u + ': ' + rows.map(function (x) { return x[2]; }).join(' / ');
+        rows.forEach(function (r) {
+          var kl = GG_KLASSEN.filter(function (x) { return x[0] === r[1] || x[0].split(' ')[0] === r[1]; })[0];
+          info.append(h('div', { class: 'ggrow' },
+            h('div', null, h('b', { text: 'Stoff: ' }), r[2]),
+            h('div', null, h('b', { text: 'Klasse: ' }), r[1] + (kl ? ' – ' + kl[1] : '')),
+            h('div', null, h('b', { text: 'Gefahrnummer laut Liste: ' }), r[0] || '–')));
+        });
+        var kk = String(g.k || '').replace(/^X/, '');
+        var match = rows.some(function (r) { return String(r[0]).split(/[^0-9X]+/).some(function (t) { return t && t.replace(/^X/, '') === kk; }); });
+        if (kk && !match) info.append(h('div', { class: 'warnline', text: 'Achtung: Die Gefahrnummer ' + g.k + ' auf der Tafel passt nicht zur Liste (' + rows.map(function (r) { return r[0]; }).join(', ') + '). Tafel nochmal genau ablesen.' }));
+        var title = (rows.filter(function (r) { return r[3]; })[0] || [])[3];
+        if (title) {
+          var sb = h('div', { class: 'ggwiki', text: 'Lade Stoffinformation …' });
+          info.append(sb);
+          wikiSummary(title).then(function (s) {
+            sb.textContent = '';
+            sb.append(h('div', null, h('b', { text: s.title || title })), h('p', { text: String(s.extract || '').slice(0, 600) }),
+              ext((s.content_urls && s.content_urls.mobile && s.content_urls.mobile.page) || ('https://de.wikipedia.org/wiki/' + encodeURIComponent(title)), 'Ganzer Artikel bei Wikipedia'));
+          }, function () { sb.textContent = navigator.onLine === false ? 'Stoffinformation braucht Internet.' : 'Stoffinformation nicht abrufbar.'; });
+        }
+        info.append(links, h('p', { class: 'sub', text: 'Quelle: Wikipedia (Liste der UN-Nummern, Artikel). Für Maßnahmen immer ERI-Karte, Beförderungspapiere, GESTIS oder Fachberater nutzen.' }));
+      }, function () {
+        if (infoFor !== u + '|' + g.k) return;
+        info.append(h('div', { class: 'status', text: navigator.onLine === false ? 'Kein Internet: Die Stoffliste wird beim ersten Mal mit Netz geladen und danach auf dem Gerät gespeichert.' : 'Stoffliste gerade nicht abrufbar.' }), links);
+        infoFor = null;
+      });
     }
     kIn.oninput = function () { g.k = kIn.value.toUpperCase().replace(/\s+/g, ''); save(); show(); };
     uIn.oninput = function () { g.u = uIn.value.replace(/\D/g, '').slice(0, 4); save(); show(); };
-    function onFile(f) {
-      return shrink(f).then(function (b) {
-        setPrev(prev, b);
-        if (!SMP || !SMPIMG) { st.textContent = 'Automatisches Lesen ist hier nicht verfügbar. Bitte die Zahlen vom Foto eintippen.'; return; }
-        st.textContent = 'Lese die Tafel …';
-        return readPlate(b).then(function (r) {
-          var k = r && r.kemler != null ? String(r.kemler).toUpperCase().replace(/\s+/g, '') : '';
-          var u = r && r.un != null ? String(r.un).replace(/\D/g, '') : '';
-          if (!/^X?[2-9][0-9]{1,2}$/.test(k)) k = '';
-          if (!/^[0-9]{4}$/.test(u)) u = '';
-          kIn.value = g.k = k; uIn.value = g.u = u; save(); show();
-          st.textContent = (k || u) ? 'Automatisch gelesen. Bitte mit der Tafel vergleichen und bei Fehler korrigieren.' : 'Keine Zahlen sicher lesbar. Bitte eintippen oder näher fotografieren.';
-        }, function (e) {
-          var c = e && e.code;
-          st.textContent = c === 'not_granted' || c === 'sampling_disabled' || c === 'images_unavailable' ? 'Automatisches Lesen nicht erlaubt oder nicht verfügbar. Bitte die Zahlen eintippen.'
-            : c === 'rate_limited' ? 'Zu viele Anfragen, später nochmal versuchen oder eintippen.' : 'Lesen fehlgeschlagen. Bitte die Zahlen eintippen.';
-        });
-      });
+    function onHit(k, u) {
+      kIn.value = g.k = k; uIn.value = g.u = u; g.t = nowT();
+      d.diary.push({ t: g.t, x: 'Warntafel gelesen: ' + k + ' / ' + u + (UNS[u] || unLocal(u) ? ' (' + (unLocal(u) ? unLocal(u)[0][2] : UNS[u]) + ')' : '') });
+      save(); show();
+      st.textContent = 'Übernommen um ' + g.t + ' Uhr und im Tagebuch vermerkt.';
     }
-    function hintUpd() { hint.textContent = (SMP && SMPIMG) ? 'Das Foto wird von Claude gelesen (verbraucht dein Claude-Kontingent). Das Ergebnis immer mit der Tafel vergleichen.' : 'Hier ist kein automatisches Lesen verfügbar. Foto machen, Zahlen eintippen, der Rest erscheint automatisch.'; }
-    smpHooks.push(hintUpd); hintUpd();
     show();
+    if (navigator.onLine !== false) unList().then(function () { show(); }, function () { /* später */ });
     return h('div', { class: 'scan' },
-      h('div', { class: 'tools' }, picker('Tafel fotografieren', onFile, false, 'environment'), picker('Foto wählen', onFile, true), st),
-      hint, prev,
+      h('div', { class: 'tools' },
+        canCam() ? h('button', { type: 'button', class: 'btn', onclick: function () { st.textContent = ''; plateScan(onHit); } }, 'Tafel live scannen') : h('span', { class: 'sub', text: 'Live-Scan braucht die Kamera. Bitte die Zahlen eintippen.' }),
+        st),
+      h('div', { class: 'status', text: 'Kamera auf die orange Tafel halten. Die Zahlen werden auf dem Handy erkannt, danach fragt die App zur Bestätigung und sucht den Stoff heraus. Beim ersten Mal ist Internet nötig.' }),
       h('div', { class: 'two' }, labeled('Kemler-Zahl (oben)', kIn), labeled('UN-Nummer (unten)', uIn)),
       out);
   }
@@ -1555,13 +1720,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         st),
       out);
   }
-  function ggBody(d) { return [h('h4', { text: 'Tafel fotografieren' }), ggScan(d)].concat(ggStatic()); }
+  function ggBody(d) { return [h('h4', { text: 'Warntafel scannen' }), ggScan(d)].concat(ggStatic()); }
   function rkBody(d) { return [h('h4', { text: 'Rettungskarte per QR-Code' }), rkScan(d)].concat(rkStatic()); }
   /* ---------- Standort ---------- */
   function secStandort(cfg, d) {
     var c = card('sec-standort', 'Karte', 'Google-Maps-Karte mit deinem aktuellen Standort. Braucht Netz und die Standortfreigabe.');
     var frame = h('div', { class: 'mapbox' }), info = h('div', { class: 'status', 'aria-live': 'polite' }), shown = null;
-    var mine = h('a', { href: 'https://www.google.com/maps', target: '_blank', rel: 'noopener noreferrer', class: 'linkbtn' }, 'Standort in Google Maps öffnen');
     var take = h('button', { type: 'button', class: 'btn ghost', onclick: function () {
       var L = S.here; if (!L) return;
       d.loc = { lat: L.lat, lon: L.lon, acc: L.acc, t: L.t };
@@ -1579,13 +1743,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
           shown = key; frame.textContent = '';
           frame.append(h('iframe', { src: 'https://maps.google.com/maps?q=' + L.lat.toFixed(5) + ',' + L.lon.toFixed(5) + '&z=16&hl=de&output=embed', title: 'Karte: aktueller Standort', allowfullscreen: true, referrerpolicy: 'no-referrer-when-downgrade' }));
         }
-        mine.setAttribute('href', 'https://www.google.com/maps/search/?api=1&query=' + L.lat.toFixed(5) + '%2C' + L.lon.toFixed(5));
       }
       info.textContent = L ? 'Dein Standort: ' + L.lat.toFixed(5) + ', ' + L.lon.toFixed(5) + (L.acc != null ? ' (± ' + Math.round(L.acc) + ' m)' : '') + ', Stand ' + L.t + ' Uhr' + (d.loc && d.loc.lat != null ? ' · Im Bericht: ' + d.loc.lat.toFixed(5) + ', ' + d.loc.lon.toFixed(5) + ' (' + d.loc.t + ' Uhr)' : '') : '';
       take.hidden = !L;
     }
     c.append(frame, info, h('div', { class: 'tools', style: 'margin:8px 0 12px' },
-      h('button', { type: 'button', class: 'btn', onclick: function () { S.locErr = ''; locate().then(draw, draw); draw(); } }, 'Standort aktualisieren'), take, mine));
+      h('button', { type: 'button', class: 'btn', onclick: function () { S.locErr = ''; locate().then(draw, draw); draw(); } }, 'Standort aktualisieren'), take));
     tick.push(draw); draw();
     var q = adr(d), kids = [ext('https://www.google.com/maps', 'Google Maps öffnen')];
     if (q) kids.push(ext('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), 'Einsatzort „' + q.slice(0, 40) + '“ in Google Maps suchen'));
@@ -1598,7 +1761,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     return c;
   }
   function secGefahrgut(cfg, d) {
-    var c = card('sec-gefahrgut', 'Gefahrgut', 'Tafel fotografieren oder Zahlen eintippen. Klassen und Kemler-Zahl zum Nachschlagen.');
+    var c = card('sec-gefahrgut', 'Gefahrgut', 'Warntafel live scannen oder Zahlen eintippen. Der Stoff wird automatisch nachgeschlagen.');
     c.append.apply(c, [h('div', { class: 'refx rb' }, ggBody(d))]);
     return c;
   }
