@@ -1,6 +1,6 @@
 /* EPF – Service Worker: App offline verfügbar machen.
    Bei jeder Änderung an der App VERSION hochzählen, damit Handys die neue Fassung übernehmen. */
-var VERSION = 'epf-v9';
+var VERSION = 'epf-v10';
 var CORE = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ var CORE = [
 ];
 var EXTRA = [
   'https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap',
+  'https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap',
   'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'
 ];
 /* Fremde Adressen, die zwischengespeichert werden dürfen (Schriften, QR-Leser) */
