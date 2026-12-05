@@ -245,7 +245,8 @@ input[type="time"] { font-variant-numeric: tabular-nums; }
 .evh span { color: var(--muted); font-size: 14px; }
 .evg { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
 .evb { display: grid; gap: 2px; align-content: center; min-height: 58px; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--chip); color: inherit; text-align: left; cursor: pointer; }
-.evb b { font-size: 15px; line-height: 1.2; font-weight: 700; overflow-wrap: anywhere; }
+.evb b { font-size: 15px; line-height: 1.2; font-weight: 700; hyphens: manual; overflow-wrap: break-word; }
+@media (max-width: 420px) { .evb b { font-size: 14px; } .evb { padding: 7px 6px; } }
 .evb .evt { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .evb .evt:empty { display: none; }
 .evb.done { border-color: var(--ok); background: var(--ok-bg); }
@@ -2965,8 +2966,9 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
   /* ---------- Ereignis-Leiste: ein Tipp = Eintrag mit Uhrzeit, danach nur die passenden Folgefragen ---------- */
   var EV = {
-    brand: [['an', 'Eingetroffen', 1], ['lm', 'Lagemeldung'], ['tr', 'Trupp geht vor'], ['wm', 'Wasser marsch', 1], ['pr', 'Person gerettet'], ['uk', 'Feuer unter Kontrolle', 1], ['fa', 'Feuer aus', 1], ['nf', 'Nachforderung'], ['ende', 'Einsatzende', 1]],
-    thl: [['an', 'Eingetroffen', 1], ['lm', 'Lagemeldung'], ['pb', 'Person befreit'], ['pu', 'Patient übergeben'], ['bg', 'Betriebsstoffe gebunden', 1], ['ff', 'Fahrbahn frei', 1], ['nf', 'Nachforderung'], ['ende', 'Einsatzende', 1]]
+    /* ­ = Trennstelle, damit am Handy drei Knöpfe nebeneinander passen, ohne mitten im Wort umzubrechen */
+    brand: [['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['tr', 'Trupp geht vor'], ['wm', 'Wasser marsch', 1], ['pr', 'Person gerettet'], ['uk', 'Feuer unter Kon­trolle', 1], ['fa', 'Feuer aus', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]],
+    thl: [['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['pb', 'Person befreit'], ['pu', 'Patient über­geben'], ['bg', 'Betriebs­stoffe ge­bunden', 1], ['ff', 'Fahrbahn frei', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]]
   };
   var EV_TXT = { an: 'Eingetroffen an der Einsatzstelle', wm: 'Wasser marsch', pr: 'Person gerettet', uk: 'Feuer unter Kontrolle', fa: 'Feuer aus', ende: 'Einsatzende', pb: 'Person befreit und an Rettungsdienst übergeben', pu: 'Patient an Rettungsdienst übergeben', bg: 'Betriebsstoffe gebunden', ff: 'Fahrbahn freigegeben' };
   var EVQ = null, EV_TICK = null;
@@ -4698,7 +4700,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v21 · 05.12.2026';
+  var APPVER = 'v22 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
