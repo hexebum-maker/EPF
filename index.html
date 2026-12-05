@@ -449,6 +449,24 @@ details.ref a, .scan a, .refx a { color: var(--accent); font-weight: 700; word-b
 .lagebox.inalarm { border-width: 1px; background: var(--bg); }
 .mini.pin { display: inline-flex; align-items: center; gap: 4px; }
 .mini.pin:disabled { opacity: .6; }
+.mini.pin.pre { border-style: dashed; }
+/* Einsatz anlegen: Alarmtext, Vorschlag, Alarmzeile, Schnellstart */
+textarea.altxt { min-height: 64px; resize: vertical; }
+.alsug { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 8px 0 4px; padding: 10px 12px; border: 2px solid var(--accent); border-radius: 10px; background: var(--bg); font-weight: 600; }
+.alsug[hidden] { display: none; }
+.alsug span { flex: 1 1 200px; }
+.alsug .btn { margin: 0; }
+.aline { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; color: var(--muted); font-size: 15px; }
+.navl { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.navl[hidden] { display: none; }
+.lgsw { margin: 2px 0 0; }
+.lgsw .btn { margin: 0; min-height: 40px; padding: 6px 12px; }
+.lgsw .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.qstart { display: grid; gap: 6px; margin: -4px 0 4px; }
+.qstart .chips { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+.qstart .chip { min-height: 46px; white-space: normal; line-height: 1.2; }
+.lastcrew { display: grid; gap: 4px; margin: 0 0 12px; }
+.lastcrew .btn { margin: 0; }
 .pinst:empty { display: none; }
 .pinst { margin-top: 6px; }
 .pcnt .cnt { display: inline-flex; align-items: center; gap: 4px; }
@@ -1500,26 +1518,141 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         .catch(function () { fill('', '', 'Adresssuche nicht erreichbar: GPS-Koordinaten eingetragen.'); });
     }).catch(function (e) { done((e && e.message) || 'Standort nicht ermittelt.'); });
   }
+  /* ---------- Alarmtext auswerten: Lage, Ort, Straße und Einsatz-Nr. vorschlagen ---------- */
+  var ALARM_LG = [
+    [/eingekl|eingeschl|klemm|VU\s*P\s*Y|TH\s*Y|Person\s+im\s+(Fahrzeug|PKW)/i, 'vu'],
+    [/Bahnübergang|\bBÜ\b/i, 'buel'],
+    [/Person.{0,20}(Gleis|Bahn)|(Gleis|Bahn).{0,20}Person|Bahnunfall|Zugunfall/i, 'gleis'],
+    [/(Zug|Gleis|Bahn|Waggon|Lok).{0,25}(Brand|Feuer)|(Brand|Feuer).{0,25}(Zug|Gleis|Bahn|Waggon)/i, 'zugb'],
+    [/(VU|Verkehrsunfall).{0,30}(LKW|Bus)|(LKW|Bus).{0,30}(VU|Verkehrsunfall|Unfall)/i, 'vul'],
+    [/(LKW|Bus|Sattelzug).{0,25}(Brand|Feuer)|(Brand|Feuer).{0,25}(LKW|Bus)/i, 'lkwb'],
+    [/(PKW|KFZ|Auto|Fahrzeug|Motorrad).{0,25}(Brand|Feuer)|(Brand|Feuer|\bB\s?\d)\s*[-:]?\s*(PKW|KFZ|Fahrzeug)/i, 'pkw'],
+    [/\bVU\b|Verkehrsunfall/i, 'vuo'],
+    [/\bBMA\b|Brandmeldeanlage|Brandmelder/i, 'bma'],
+    [/Rauchwarnmelder|\bRWM\b|Heimrauchmelder/i, 'rwm'],
+    [/Schornstein|Kamin/i, 'schorn'],
+    [/Keller.{0,20}(Brand|Feuer|Rauch)|(Brand|Feuer).{0,20}Keller/i, 'keller'],
+    [/Scheune|Landwirt|Stall|Heu(?![a-zß])|Heuballen|Stroh|Ballen|Silo/i, 'scheune'],
+    [/Waldbrand|Flächenbrand|Feldbrand|Wiesenbrand|Böschungsbrand|Vegetation|(Wald|Feld|Flur|Wiese|Acker|Böschung|Fläche)(?![a-zß]).{0,15}(Brand|Feuer|brennt)|(Brand|Feuer)\s.{0,15}(Wald|Feld|Flur|Wiese|Acker|Böschung|Fläche)(?![a-zß])/i, 'wald'],
+    [/Container|Müll|Papierkorb|Unrat/i, 'cont'],
+    [/Brandsicherheitswache|\bBSW\b/i, 'bsw'],
+    [/Gefahrgut|Gefahrstoff|\bABC\b|CBRN|Chemie/i, 'gg'],
+    [/Gas(geruch|austritt|ausströmung|leitung)|riecht nach Gas/i, 'gas'],
+    [/Person.{0,20}(Wasser|Eis)|(Wasser|Eis)rettung|eingebrochen|ertrink/i, 'eis'],
+    [/Ölspur|Ölfleck|Betriebsstoff|Kraftstoff|Diesel|(^|[^a-zäöüß])Öl([^a-zäöüß]|$)/i, 'oel'],
+    [/Türöffnung|Tür\s*öffnen|hilflose Person|Person hinter/i, 'tuer'],
+    [/Baum|Sturm|(^|\s)Äste|(^|\s)Ast(\s|$)/i, 'baum'],
+    [/Wasserschaden|Wasser im Keller|überflut|Hochwasser|Unwetter|vollgelaufen|Rohrbruch/i, 'wasser'],
+    [/Tragehilfe|Trage|Unterstützung\s*(RD|Rettungsdienst)/i, 'trage'],
+    [/Tier/i, 'tier'],
+    [/Polizei/i, 'pol'],
+    [/Brand|Feuer|Rauch|\bB\s?[1-4]\b|brennt/i, 'geb']
+  ];
+  var ORTE = ['Tautenhain', 'Bad Klosterlausnitz', 'Hermsdorf', 'Weißenborn', 'Schleifreisen', 'Reichenbach', 'Ottendorf', 'Lippersdorf', 'Stadtroda', 'Eisenberg', 'Kraftsdorf', 'Mörsdorf', 'Tröbnitz', 'St. Gangloff', 'Oberbodnitz', 'Rauschwitz', 'Hainspitz', 'Waltersdorf', 'Serba', 'Bobeck', 'Scheiditz', 'Kleinbockedra'];
+  var STR_RE = /((?:(?:Am|An der|An den|Auf der|Auf dem|Im|In der|In den|Hinter der|Zum|Zur|Alte|Alter|Neue|Untere|Obere|Kleine|Große|Lange|Hohe)\s+)?[A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]*(?:[Ss]traße|[Ss]trasse|[Ss]tr\.|[Ww]eg|[Gg]asse|[Pp]latz|[Aa]llee|[Rr]ing|[Dd]amm|[Cc]haussee|[Bb]erg|[Hh]of|[Ss]iedlung|[Mm]arkt|[Uu]fer|[Ss]teig|[Pp]fad|[Ww]inkel|[Zz]eile|[Aa]nger|[Gg]raben|[Aa]ue|[Gg]rund|[Ll]eite|[Bb]lick)(?![a-zäöüß])|Straße (?:des|der) [A-ZÄÖÜ][a-zäöüß]+|(?:Am|An der|Auf der|Im|In der|Zum|Zur)\s+[A-ZÄÖÜ][a-zäöüß\-]+)(?:\s*(\d+\s?[a-z]?)(?!\d))?/;
+  function alarmParse(t) {
+    t = String(t || ''); var p = {};
+    if (!t.trim()) return p;
+    for (var i = 0; i < ALARM_LG.length; i++) if (ALARM_LG[i][0].test(t)) { p.lg = ALARM_LG[i][1]; break; }
+    /* Orte: aus früheren Einsätzen gelernt, dazu die Orte der Umgebung; längster Treffer gewinnt */
+    var orte = ORTE.slice();
+    (S.arch || []).forEach(function (a) { var o = String((a.e && a.e.f && a.e.f.ort) || '').replace(/\s*\(.*\)$/, '').trim(); if (o && orte.indexOf(o) < 0) orte.push(o); });
+    orte.sort(function (a, b) { return b.length - a.length; });
+    for (var j = 0; j < orte.length; j++) if (new RegExp('(^|[^A-Za-zÄÖÜäöüß])' + orte[j].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-zÄÖÜäöüß]|$)', 'i').test(t)) { p.ort = orte[j]; break; }
+    if (!p.ort) { var pl = /\b\d{5}\s+([A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]+(?:\s[A-ZÄÖÜ][A-Za-zÄÖÜäöüß\-]+)?)/.exec(t); if (pl) p.ort = pl[1]; }
+    /* Erster Straßentreffer, der nicht der Ortsname ist (z. B. „Eisenberg“) */
+    var re = new RegExp(STR_RE.source, 'g'), s;
+    while ((s = re.exec(t)) && p.ort && p.ort.indexOf(s[1]) >= 0) { /* weitersuchen */ }
+    if (s) p.str =s[1].replace(/str\.$/, 'straße') + (s[2] ? ' ' + s[2].replace(/\s/g, '') : '');
+    var n = /(?:Einsatz[-\s]?(?:Nr\.?|nummer)|E[-\s]?Nr\.?|Auftrags?(?:-?nr\.?|nummer))\s*[:#]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,})/i.exec(t);
+    if (n) p.nr = n[1].replace(/[.\-\/]+$/, '');
+    return p;
+  }
+  /* Was der Alarmtext noch beitragen kann (nur leere Felder, Lage nur wenn noch keine gewählt) */
+  function alarmNeu(d) {
+    var p = alarmParse(d.f.txt), o = {};
+    if (p.lg && !d.lg) o.lg = p.lg;
+    ['ort', 'str', 'nr'].forEach(function (k) { if (p[k] && !String(d.f[k] || '').trim()) o[k] = p[k]; });
+    return o;
+  }
+  function alarmApply(d) {
+    var o = alarmNeu(d), got = [];
+    ['ort', 'str', 'nr'].forEach(function (k) { if (o[k]) { d.f[k] = o[k]; got.push(o[k]); } });
+    if (got.length) d.diary.push({ t: nowT(), x: 'Aus dem Alarmtext übernommen: ' + got.join(', ') });
+    if (o.lg) setLage(o.lg); else { save(); render(); openOnly('sec-daten'); }
+  }
+  /* Navigation zur Einsatzstelle (Google Maps); bei GPS-Angabe mit Koordinaten */
+  function navHref(d) {
+    var f = d.f || {}, str = String(f.str || '').trim(), ort = String(f.ort || '').replace(/\s*\(.*\)$/, '').trim();
+    var g = /^GPS\s+(-?[\d.]+),\s*(-?[\d.]+)/.exec(str);
+    var q = g ? g[1] + ',' + g[2] : [str, ort].filter(Boolean).join(', ');
+    return q ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=' + encodeURIComponent(q) : '';
+  }
+  function navLink(d, once) {
+    var a = h('a', { class: 'btn ghost navl', target: '_blank', rel: 'noopener' }, icon('sec-standort', 18), h('span', { text: 'Navigation' }));
+    var sync = function () { var u = navHref(d); a.hidden = !u; if (u) a.setAttribute('href', u); };
+    if (!once) tick.push(sync);
+    sync();
+    return a;
+  }
+  function arrived(d) { return !!String(d.f.an || '').trim() || evList(d, 'an').length > 0; }
   function secDaten(cfg, d) {
-    var c = card('sec-daten', 'Alarm', 'Was ist los und wo? Lage antippen, Einsatzort eintragen. Alles Weitere kann später ergänzt werden.', true);
+    var c = card('sec-daten', 'Alarm', 'Alarmtext einfügen: Die App schlägt Lage, Ort und Straße vor. Alles Weitere kann später ergänzt werden.', true);
+    /* 1. Alarmtext */
+    var txtA = h('textarea', { class: 'altxt', rows: 2, 'aria-label': 'Alarmtext der Leitstelle', placeholder: 'Alarmtext aus Pager, SMS oder Alarm-App', value: d.f.txt || '' });
+    var sug = h('div', { class: 'alsug', 'aria-live': 'polite' }), alSt = h('span', { class: 'status' });
+    var drawSug = function () {
+      sug.textContent = '';
+      var o = alarmNeu(d), parts = [];
+      if (o.lg) parts.push('Lage: ' + lageById(o.lg).name);
+      if (o.ort) parts.push('Ort: ' + o.ort);
+      if (o.str) parts.push(o.str);
+      if (o.nr) parts.push('Nr. ' + o.nr);
+      sug.hidden = !parts.length;
+      if (parts.length) sug.append(h('span', { text: 'Erkannt: ' + parts.join(' · ') }), h('button', { type: 'button', class: 'btn', onclick: function () { alarmApply(d); } }, 'Übernehmen'));
+    };
+    var sT = null;
+    txtA.addEventListener('input', function () { d.f.txt = txtA.value; save(); clearTimeout(sT); sT = setTimeout(drawSug, 350); });
+    var paste = h('button', { type: 'button', class: 'btn ghost', onclick: function () {
+      if (!navigator.clipboard || !navigator.clipboard.readText) { alSt.textContent = 'Einfügen geht hier nicht: lange auf das Feld tippen und „Einfügen“ wählen.'; return; }
+      navigator.clipboard.readText().then(function (t) {
+        t = String(t || '').trim();
+        if (!t) { alSt.textContent = 'Die Zwischenablage ist leer.'; return; }
+        d.f.txt = t; txtA.value = t; save();
+        alarmApply(d);
+      }).catch(function () { alSt.textContent = 'Kein Zugriff auf die Zwischenablage: lange auf das Feld tippen und „Einfügen“ wählen.'; });
+    } }, 'Alarmtext einfügen');
+    c.append(labeled('Alarmtext der Leitstelle', txtA), h('div', { class: 'tools', style: 'margin-top:6px' }, paste, alSt), sug);
+    drawSug();
+    /* 2. Lage */
     var lb = lageBox(d); lb.classList.add('inalarm'); c.append(lb);
-    var at = timeField('Alarmzeit', d.f, 'alarm');
+    /* 3. Einsatzort */
     var ortI = textField('Einsatzort', d.f, 'ort'); ortI.addEventListener('input', upd);
     var strI = textField('Straße und Hausnummer', d.f, 'str', { cap: 'words', ph: 'z. B. Hauptstraße 5' }); strI.addEventListener('input', upd);
     var pinSt = h('div', { class: 'status pinst', 'aria-live': 'polite' });
     var pin = h('button', { type: 'button', class: 'mini pin', 'aria-label': 'Aktuellen Standort als Einsatzort eintragen' }, icon('sec-standort', 18), h('span', { text: 'Hier' }));
-    pin.onclick = function () { hereAdr(d, ortI, strI, pinSt, pin); };
+    var pinT = null;
+    /* Vor dem Eintreffen ist „Hier“ meist das Gerätehaus: erst nachfragen */
+    pin.onclick = function () {
+      if (!arrived(d) && !pinT) { pinSt.textContent = 'Noch nicht eingetroffen: Dein Standort ist vermutlich das Gerätehaus. Nochmal „Hier“ tippen, um ihn trotzdem zu übernehmen.'; pinT = setTimeout(function () { pinT = null; }, 6000); return; }
+      clearTimeout(pinT); pinT = null; hereAdr(d, ortI, strI, pinSt, pin);
+    };
+    tick.push(function () { pin.classList.toggle('pre', !arrived(d)); });
     c.append(h('div', { class: 'fields', style: 'margin-top:10px' },
       labeled('Einsatzort', h('div', { class: 'tf' }, ortI, pin)),
-      labeled('Straße und Hausnummer', strI),
-      labeled('Alarmzeit', at),
-      labeled('Alarmtext der Leitstelle', textField('Alarmtext der Leitstelle', d.f, 'txt', { ph: 'Meldebild laut Leitstelle' }))), pinSt);
-    var more =h('details', { class: 'more' }, h('summary', { text: 'Weitere Angaben (Einsatz-Nr., Zeiten, Einsatzleiter, Melder …)' }));
+      labeled('Straße und Hausnummer', strI)), pinSt, h('div', { class: 'tools' }, navLink(d)));
+    /* 4. Alarmzeit und Datum stehen automatisch fest: nur als Zeile, „ändern“ klappt die Felder auf */
+    var at = timeField('Alarmzeit', d.f, 'alarm');
+    var atBox = h('div', { class: 'fields', hidden: !!String(d.f.alarm || '').trim() }, labeled('Alarmzeit', at), labeled('Datum', textField('Datum', d.f, 'datum')));
+    var aline = h('span');
+    tick.push(function () { aline.textContent = 'Alarm ' + (d.f.alarm ? d.f.alarm + ' Uhr' : '–') + (d.f.datum ? ' · ' + d.f.datum : ''); });
+    var aedit = h('button', { type: 'button', class: 'mini', onclick: function () { atBox.hidden = !atBox.hidden; aedit.textContent = atBox.hidden ? 'ändern' : 'fertig'; } }, atBox.hidden ? 'ändern' : 'fertig');
+    c.append(h('div', { class: 'aline' }, aline, aedit), atBox);
+    var more =h('details', { class: 'more' }, h('summary', { text: 'Weitere Angaben (Einsatz-Nr., Eintreffzeit, Einsatzleiter, Melder …)' }));
     more.open = !!S.alarmMore;
     more.addEventListener('toggle', function () { S.alarmMore = more.open; save(); });
     more.append(h('div', { class: 'fields' },
       labeled('Einsatz-Nr.', textField('Einsatz-Nr.', d.f, 'nr')),
-      labeled('Datum', textField('Datum', d.f, 'datum')),
       labeled('Einsatz übernommen', timeField('Einsatz übernommen', d.f, 'aus')),
       labeled('Eintreffzeit', timeField('Eintreffzeit', d.f, 'an')),
       labeled('Einsatzleiter', textField('Einsatzleiter', d.f, 'el', { cap: 'words', names: true, sync: true, upd: true })),
@@ -2818,6 +2951,18 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
         nbox.append(b);
       });
     }
+    /* Besatzung vom letzten Einsatz: ein Tipp, danach nur noch ändern, wer fehlt */
+    var lastA = (S.arch || []).filter(function (a) { return a.e && a.e.crew && ROLES.some(function (r) { return a.e.crew[r] && String(a.e.crew[r].n || '').trim(); }); })[0];
+    if (lastA && !ROLES.some(function (r) { return nm(r); })) {
+      var lc = ROLES.filter(function (r) { return lastA.e.crew[r] && String(lastA.e.crew[r].n || '').trim(); });
+      c.append(h('div', { class: 'lastcrew' },
+        h('button', { type: 'button', class: 'btn', onclick: function () {
+          lc.forEach(function (r) { var o = lastA.e.crew[r]; d.crew[r] = { n: String(o.n).trim(), pa: !!o.pa }; remember(String(o.n).trim()); });
+          d.diary.push({ t: nowT(), x: 'Besatzung vom letzten Einsatz übernommen (' + lc.length + ' Namen)' });
+          save(); render(); openOnly('sec-besatzung');
+        } }, 'Besatzung vom letzten Einsatz übernehmen'),
+        h('span', { class: 'sub', text: lc.length + ' Namen vom ' + archDate(lastA).toLocaleDateString('de-DE') + '. Danach nur noch antippen, wer fehlt oder dazukommt.' })));
+    }
     c.append(h('div', { class: 'namesel' },
       h('div', { class: 'sub', text: 'Name antippen: Er kommt in das markierte Feld (oder das nächste freie). Feld vorher antippen, um eine bestimmte Funktion zu besetzen.' }),
       nbox, h('div', { class: 'tools' }, editBtn, nst)));
@@ -3032,10 +3177,10 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* ---------- Ereignis-Leiste: ein Tipp = Eintrag mit Uhrzeit, danach nur die passenden Folgefragen ---------- */
   var EV = {
     /* ­ = Trennstelle, damit am Handy drei Knöpfe nebeneinander passen, ohne mitten im Wort umzubrechen */
-    brand: [['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['tr', 'Trupp geht vor'], ['wm', 'Wasser marsch', 1], ['pr', 'Person gerettet'], ['uk', 'Feuer unter Kon­trolle', 1], ['fa', 'Feuer aus', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]],
-    thl: [['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['pb', 'Person befreit'], ['pu', 'Patient über­geben'], ['bg', 'Betriebs­stoffe ge­bunden', 1], ['ff', 'Fahrbahn frei', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]]
+    brand: [['aus', 'Aus­ge­rückt', 1], ['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['tr', 'Trupp geht vor'], ['wm', 'Wasser marsch', 1], ['pr', 'Person gerettet'], ['uk', 'Feuer unter Kon­trolle', 1], ['fa', 'Feuer aus', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]],
+    thl: [['aus', 'Aus­ge­rückt', 1], ['an', 'Ein­ge­trof­fen', 1], ['lm', 'Lage­mel­dung'], ['pb', 'Person befreit'], ['pu', 'Patient über­geben'], ['bg', 'Betriebs­stoffe ge­bunden', 1], ['ff', 'Fahrbahn frei', 1], ['nf', 'Nach­for­de­rung'], ['ende', 'Einsatz­ende', 1]]
   };
-  var EV_TXT = { an: 'Eingetroffen an der Einsatzstelle', wm: 'Wasser marsch', pr: 'Person gerettet', uk: 'Feuer unter Kontrolle', fa: 'Feuer aus', ende: 'Einsatzende', pb: 'Person befreit und an Rettungsdienst übergeben', pu: 'Patient an Rettungsdienst übergeben', bg: 'Betriebsstoffe gebunden', ff: 'Fahrbahn freigegeben' };
+  var EV_TXT = { aus: 'Ausgerückt (Einsatz übernommen)', an:'Eingetroffen an der Einsatzstelle', wm: 'Wasser marsch', pr: 'Person gerettet', uk: 'Feuer unter Kontrolle', fa: 'Feuer aus', ende: 'Einsatzende', pb: 'Person befreit und an Rettungsdienst übergeben', pu: 'Patient an Rettungsdienst übergeben', bg: 'Betriebsstoffe gebunden', ff: 'Fahrbahn freigegeben' };
   var EVQ = null, EV_TICK = null;
   function evList(d, id) { return (d.diary || []).filter(function (e) { return e.ev === id; }); }
   function grpOf(cfg, name) { return cfg.daten.concat(cfg.schluss, cfg.wetter ? [cfg.wetter] : []).filter(function (g) { return g[0] === name; })[0]; }
@@ -3046,10 +3191,11 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     else { delete pn[k]; var j = sel.indexOf(k); if (j >= 0) sel.splice(j, 1); }
     if (PN_REDRAW) { try { PN_REDRAW(); } catch (e) { /* Erkundung nicht sichtbar */ } }
   }
-  function evTimeInputs(k, v) { Array.prototype.forEach.call(document.querySelectorAll('input[aria-label="' + (k === 'an' ? 'Eintreffzeit' : 'Einsatzende') + '"]'), function (i) { i.value = v; }); }
+  var EV_TF = { aus: 'Einsatz übernommen', an: 'Eintreffzeit', ende: 'Einsatzende' };
+  function evTimeInputs(k, v) { Array.prototype.forEach.call(document.querySelectorAll('input[aria-label="' + EV_TF[k] + '"]'), function (i) { i.value = v; }); }
   function evInfo(d, id, once) {
     var E = evList(d, id), last = E[E.length - 1];
-    if (id === 'an' || id === 'ende') { var t = String(d.f[id] || '').trim() || (last && last.t) || ''; return { done: !!t, txt: t ? t + ' Uhr' : '' }; }
+    if (EV_TF[id]) { var t = String(d.f[id] || '').trim() || (last && last.t) || ''; return { done: !!t, txt: t ? t + ' Uhr' : '' }; }
     if (id === 'lm') { var n = (d.lage || []).length; return { done: n > 0, txt: n ? (n === 1 ? '1 Meldung' : n + ' Meldungen') + ' · ' + d.lage[n - 1].t : 'Vorlage öffnen' }; }
     if (id === 'nf') { var k = (d.c['Nachforderung'] || []).filter(function (v) { return v !== 'keine'; }).length; return { done: k > 0, txt: k ? k + ' angefordert' : 'prüfen' }; }
     if (id === 'tr') { var run = TRUPPS.filter(function (tp) { var o = (d.at || {})[tp[0]]; return o && o.a && !o.e; }).length; return { done: run > 0, txt: run ? run + ' unter Atemschutz' : 'Trupp wählen' }; }
@@ -3072,9 +3218,27 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   /* Hakt den Punkt der Abarbeitung ab; im Verlauf steht er dann einmal (als Abarbeitung), ein extra Tagebucheintrag wäre doppelt */
   function evEnd(d, i) { if (!d.chk['end:' + i]) d.chk['end:' + i] = nowT(); }
   var EV_FU = {
+    aus: function (d) {
+      return [h('p', { class: 'sub', style: 'margin:0', text: 'Auf der Anfahrt: Besatzung eintragen, Alarmtext und Adresse prüfen. „Eingetroffen“ an der Einsatzstelle antippen.' }),
+        h('div', { class: 'tools' }, h('button', { type: 'button', class: 'btn ghost', onclick: function () { EVQ = null; if (EV_REDRAW) EV_REDRAW(); openOnly('sec-besatzung'); } }, 'Besatzung eintragen'),
+          h('button', { type: 'button', class: 'btn ghost', onclick: function () { EVQ = null; if (EV_REDRAW) EV_REDRAW(); openOnly('sec-daten'); } }, 'Zum Alarm'), navLink(d, true))];
+    },
     an: function (d, cfg) {
       var g = grpOf(cfg, S.mode === 'brand' ? 'Lage bei Eintreffen' : 'Absicherung');
-      return [g ? chipGroup(d, g) : null, evBtns([['Zur Erkundung', function () { openOnly('sec-gefahr'); }], ['Erste Lagemeldung', function () { openOnly('sec-lage'); if (lageTplHook) lageTplHook(0); }]])];
+      /* Standort jetzt holen: ohne Adresse als Einsatzort, mit Adresse nur als Koordinaten für Bericht und Karte */
+      var hasAdr = !!(String(d.f.ort || '').trim() || String(d.f.str || '').trim());
+      var hasLoc = function () { return !!(d.loc && d.loc.lat != null); };
+      var locSt = h('span', { class: 'status', 'aria-live': 'polite' });
+      var loc = h('button', { type: 'button', class: 'btn ghost', disabled: hasLoc(), onclick: function () {
+        if (!hasAdr) { EVQ = null; if (EV_REDRAW) EV_REDRAW(); openOnly('sec-daten'); setTimeout(function () { var b = document.querySelector('button[aria-label="Aktuellen Standort als Einsatzort eintragen"]'); if (b) b.click(); }, 60); return; }
+        loc.disabled = true; locSt.textContent = 'Standort wird ermittelt …';
+        locate().then(function (L) {
+          d.loc = { lat: L.lat, lon: L.lon, acc: L.acc, t: L.t };
+          d.diary.push({ t: nowT(), x: 'Standort an der Einsatzstelle festgehalten: ' + L.lat.toFixed(5) + ', ' + L.lon.toFixed(5) });
+          loc.textContent = '✓ Standort gemerkt'; locSt.textContent = L.acc ? 'Genauigkeit ca. ' + Math.round(L.acc) + ' m' : ''; evRefresh();
+        }).catch(function (e) { loc.disabled = false; locSt.textContent = (e && e.message) || 'Standort nicht ermittelt.'; });
+      } }, hasLoc() ? '✓ Standort gemerkt' : hasAdr ? 'Standort zur Adresse merken' : 'Standort als Einsatzort übernehmen');
+      return [g ? chipGroup(d, g) : null, h('div', { class: 'tools' }, loc, locSt), evBtns([['Zur Erkundung', function () { openOnly('sec-gefahr'); }], ['Erste Lagemeldung', function () { openOnly('sec-lage'); if (lageTplHook) lageTplHook(0); }]])];
     },
     tr: function (d) {
       return [h('p', { class: 'sub', style: 'margin:0', text: 'Welcher Trupp geht vor? Öffnet die Atemschutzüberwachung mit diesem Trupp.' }), h('div', { class: 'chips' }, TRUPPS.map(function (tp) {
@@ -3131,7 +3295,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     /* Einmalige Ereignisse, die schon da sind, und „Trupp geht vor“: nur die Folgefragen auf- bzw. zuklappen */
     if (id === 'tr' || (e[2] && evInfo(d, id, 1).done)) { EVQ = EVQ === id ? null : id; draw(); return; }
     var en = { t: nowT(), x: EV_TXT[id] || e[1], ev: id };
-    if ((id === 'an' || id === 'ende') && !String(d.f[id] || '').trim()) { d.f[id] = en.t; en.k = id; evTimeInputs(id, en.t); }
+    if (EV_TF[id] && !String(d.f[id] || '').trim()) { d.f[id] = en.t; en.k = id; evTimeInputs(id, en.t); }
     if (id === 'pr') { pnAdd(d, 'gerettet', 1); en.x += ' (insgesamt ' + d.pn['gerettet'] + ')'; }
     if (id === 'pb') { pnAdd(d, 'befreit / an RD übergeben', 1); en.x += ' (insgesamt ' + d.pn['befreit / an RD übergeben'] + ')'; }
     if (id === 'fa' && chipSet(d, 'Ergebnis', 'Feuer aus')) en.fx = 1;
@@ -3161,10 +3325,13 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   }
   function evBar(d) {
     var box = h('section', { class: 'evbar', id: 'evbar', 'aria-label': 'Ereignisse' });
-    var list = EV[S.mode] || EV.brand;
+    var all = EV[S.mode] || EV.brand, list;
     function draw() {
       box.textContent = '';
-      box.append(h('div', { class: 'evh' }, h('b', { text: 'Was passiert gerade?' }), h('span', { text: 'Antippen: Eintrag mit Uhrzeit, die App fragt nur das Nötige nach.' })));
+      /* Anfahrt: nur Ausgerückt, Eingetroffen, Nachforderung. Nach dem Eintreffen die übrigen Ereignisse. */
+      var an = arrived(d);
+      list = all.filter(function (e) { return an ? e[0] !== 'aus' : ['aus', 'an', 'nf'].indexOf(e[0]) >= 0; });
+      box.append(h('div', { class: 'evh' }, h('b', { text: an ? 'Was passiert gerade?' : 'Anfahrt' }), h('span', { text: an ? 'Antippen: Eintrag mit Uhrzeit, die App fragt nur das Nötige nach.' : '„Ausgerückt“ beim Losfahren, „Eingetroffen“ an der Einsatzstelle. Danach erscheinen die übrigen Ereignisse.' })));
       var grid = h('div', { class: 'evg' }), refs = [];
       list.forEach(function (e) {
         var tx = h('span', { class: 'evt' });
@@ -3174,7 +3341,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       box.append(grid);
       var cur = list.filter(function (e) { return e[0] === EVQ; })[0];
       if (cur && EV_FU[cur[0]]) box.append(evPanel(d, cur, draw));
-      EV_TICK = function () { refs.forEach(function (r) { var inf = evInfo(d, r[0][0], r[0][2]); r[2].textContent = inf.txt; r[1].classList.toggle('done', inf.done); r[1].classList.toggle('cur', EVQ === r[0][0]); }); };
+      EV_TICK = function () { if (arrived(d) !== an) { draw(); return; } refs.forEach(function (r) { var inf = evInfo(d, r[0][0], r[0][2]); r[2].textContent = inf.txt; r[1].classList.toggle('done', inf.done); r[1].classList.toggle('cur', EVQ === r[0][0]); }); };
       EV_TICK();
     }
     draw();
@@ -3750,7 +3917,12 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
   function startScreen(cfg, d) {
     var wrap = h('div', { class: 'start' });
     wrap.append(
-      h('button', { type: 'button', class: 'bigbtn go', onclick: startEinsatz }, h('b', null, icon('plus', 28), h('span', { text: 'Einsatz anlegen' })), h('span', { class: 'bs', text: 'Alarmzeit wird gesetzt, danach Einsatzlage und Einsatzort' })),
+      h('button', { type: 'button', class: 'bigbtn go', onclick: startEinsatz }, h('b', null, icon('plus', 28), h('span', { text: 'Einsatz anlegen' })), h('span', { class: 'bs', text: 'Alarmzeit wird gesetzt, danach Alarmtext einfügen: Lage und Ort schlägt die App vor' })),
+      /* Schnellstart: Einsatz anlegen und die Lage gleich mit */
+      h('div', { class: 'qstart' }, h('span', { class: 'sub', text: 'Oder gleich mit Lage:' }), h('div', { class: 'chips' }, lageTop(4).map(function (id) {
+        var L = lageById(id);
+        return h('button', { type: 'button', class: 'chip', onclick: function () { startEinsatz(); setLage(id); } }, lageKids(L.name));
+      }))),
       h('button', { type: 'button', class: 'bigbtn tool', 'aria-expanded': S.idleTool ? 'true' : 'false', onclick: function () { S.idleTool = !S.idleTool; S.open = S.open || {}; S.open['sec-toolbox'] = S.idleTool; save(); render(); if (S.idleTool) goTo('sec-toolbox'); } },
         h('b', null, icon('sec-toolbox', 28), h('span', { text: 'Toolbox' }), h('span', { class: 'chev', 'aria-hidden': 'true' })), h('span', { class: 'bs', text: 'Wetter, Karte, Gefahrgut, Rettungskarte, Rechner, Atemschutzüberwachung …' })));
     if (S.idleTool) { S.open = S.open || {}; S.open['sec-toolbox'] = true; wrap.append(secToolbox(cfg, d)); }
@@ -4684,6 +4856,23 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     if (!oldL || L.gen) openOnly('sec-daten');
     else openOnly('sec-taktik');
   }
+  /* Häufigste Lagen aus dem Archiv, aufgefüllt mit typischen Lagen */
+  var LAGE_STD = ['geb', 'pkw', 'vu', 'vuo', 'oel', 'baum', 'bma', 'tuer'];
+  function lageTop(n) {
+    var cnt = {};
+    (S.arch || []).forEach(function (a) { var l = lageById(a.e && a.e.lg); if (l && !l.gen) cnt[l.id] = (cnt[l.id] || 0) + 1; });
+    var ids = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; });
+    LAGE_STD.forEach(function (x) { if (ids.indexOf(x) < 0) ids.push(x); });
+    return ids.slice(0, n);
+  }
+  /* Lagenamen mit Trennstellen (­) und Umbruch nach „/“, damit am Handy nicht mitten im Wort umbrochen wird */
+  var SHY = [['Landwirtschaftsbrand', 'Landwirt­schafts­brand'], ['Brandsicherheitswache', 'Brand­sicher­heits­wache'], ['Rauchwarnmelder', 'Rauch­warn­melder'], ['Gasausströmung', 'Gas­aus­strömung'], ['eingeklemmter', 'einge­klemmter'], ['eingeklemmte', 'einge­klemmte'], ['Flächenbrand', 'Flächen­brand'], ['Bahnübergang', 'Bahn­über­gang'], ['Rettungsdienst', 'Rettungs­dienst'], ['Gefahrgutunfall', 'Gefahrgut­unfall'], ['Sturmschaden', 'Sturm­schaden'], ['Wasserschaden', 'Wasser­schaden'], ['Gleisbereich', 'Gleis­bereich'], ['Schornsteinbrand', 'Schorn­stein­brand'], ['Gebäudebrand', 'Gebäude­brand'], ['Betriebsstoffe', 'Betriebs­stoffe'], ['Unterstützung', 'Unter­stützung'], ['Container', 'Contai­ner']];
+  function lageKids(name) {
+    SHY.forEach(function (s) { name = name.split(s[0]).join(s[1]); });
+    var parts = name.split('/'), kids = [];
+    parts.forEach(function (pt, i) { kids.push(pt + (i < parts.length - 1 ? '/' : '')); if (i < parts.length - 1) kids.push(h('wbr')); });
+    return kids;
+  }
   function lageBox(d) {
     var L = lageById(d.lg), open = !d.lg || S.lagOpen;
     var box = h('div', { class: 'lagebox' + (open ? ' open' : ''), id: 'lagebox' });
@@ -4694,12 +4883,20 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     box.append(head);
     if (open) {
       if (!L) box.append(h('p', { class: 'sub', text: 'Lage wählen: Passende Reiter und die Taktik erscheinen. Ändert sich die Lage, neu wählen, alle Eingaben bleiben.' }));
-      [['Brand', 'brand'], ['Technische Hilfe', 'thl'], ['Ohne passende Lage', null]].forEach(function (g) {
-        var ls = LAGEN.filter(function (l) { return g[1] ? l.mode === g[1] && !l.gen : l.gen; });
-        box.append(h('div', { class: 'row' }, h('div', { class: 'lab', text: g[0] }), h('div', { class: 'chips' }, ls.map(function (l) {
-          var parts = l.name.split('/'), kids = []; parts.forEach(function (pt, i) { kids.push(pt + (i < parts.length - 1 ? '/' : '')); if (i < parts.length - 1) kids.push(h('wbr')); });
-          return h('button', { type: 'button', class: 'chip', 'aria-pressed': d.lg === l.id, onclick: function () { setLage(l.id); } }, kids);
-        }))));
+      var chipL = function (l) { return h('button', { type: 'button', class: 'chip', 'aria-pressed': d.lg === l.id, onclick: function () { setLage(l.id); } }, lageKids(l.name)); };
+      /* Erst die häufigen Lagen (aus dem Archiv gelernt), der Rest auf Knopfdruck */
+      var top = lageTop(6), sug = alarmParse(d.f.txt).lg;
+      if (sug && top.indexOf(sug) < 0) top = [sug].concat(top.slice(0, 5));
+      box.append(h('div', { class: 'row' }, h('div', { class: 'lab', text: 'Häufig' }), h('div', { class: 'chips' }, top.map(function (id) { return chipL(lageById(id)); }))));
+      var GR = [['brand', 'Brand'], ['thl', 'Technische Hilfe'], ['gen', 'Ohne passende Lage']], grp = S.lagGrp || '';
+      var inGrp = function (g, l) { return g === 'gen' ? l.gen : l.mode === g && !l.gen; };
+      box.append(h('div', { class: 'tools lgsw' }, GR.map(function (g) {
+        var n = LAGEN.filter(function (l) { return inGrp(g[0], l); }).length;
+        return h('button', { type: 'button', class: 'btn ghost', 'aria-pressed': grp === g[0] ? 'true' : 'false', onclick: function () { S.lagGrp = grp === g[0] ? '' : g[0]; save(); render(); goTo('lagebox'); } }, g[0] === 'gen' ? 'Sonstige' : 'Alle ' + (g[0] === 'brand' ? 'Brand' : 'TH') + ' (' + n + ')');
+      })));
+      GR.forEach(function (g) {
+        if (grp !== g[0]) return;
+        box.append(h('div', { class: 'row' }, h('div', { class: 'lab', text: g[1] }), h('div', { class: 'chips' }, LAGEN.filter(function (l) { return inGrp(g[0], l); }).map(chipL))));
       });
     }
     var lay = layout(d), cl = curLage(d);
@@ -5046,7 +5243,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     document.body.append(ov); document.body.classList.add('setopen'); SET_OPEN = ov;
     x.focus();
   }
-  var APPVER = 'v26 · 05.12.2026';
+  var APPVER = 'v27 · 05.12.2026';
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && SET_OPEN) closeSettings(); });
   (function () { var g = document.getElementById('hgear'); if (g) { g.append(icon('gear', 26)); g.addEventListener('click', openSettings); } })();
   function applyTheme() {
