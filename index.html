@@ -1079,7 +1079,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
       labeled('Einsatzleiter', textField('Einsatzleiter', d.f, 'el', { cap: 'words', names: true, sync: true, upd: true })),
       labeled('Alarmtext der Leitstelle', textField('Alarmtext der Leitstelle', d.f, 'txt', { ph: 'Meldebild laut Leitstelle' }))));
     var sw = cfg.daten.filter(function (g) { return g[0] === 'Stichwort'; })[0];
-    if (sw) c.append(h('div', { style: 'margin-top:8px' }, chipGroup(d, sw)));
+    /* Stichwort-Auswahl (B 1 … / TH 1 …) auf Wunsch ausgeblendet */
     c.append(h('div', { class: 'fields', style: 'margin-top:8px' }, labeled('Melder / Rückruf', textField('Melder / Rückruf', d.f, 'mel'))));
     var bhf = h('div', { class: 'fields bahnfld', style: 'margin-top:8px', hidden: !d.bahn }, labeled('Bahn: Strecke / Streckenkilometer / Gleis', textField('Strecke Bahn Einsatzdaten', d.f, 'strecke', { sync: true, upd: true, ph: 'z. B. Strecke, km, Gleis' })));
     tick.push(function () { bhf.hidden = !d.bahn; });
@@ -2965,7 +2965,7 @@ ul.bl { margin: 4px 0 8px; padding-left: 22px; display: grid; gap: 4px; }
     {
       id: 'bma', name: 'BMA-Auslösung', mode: 'brand',
       show: BASIS.slice(), promote: [],
-      pre: { 'Stichwort': ['BMA'] },
+      pre: {},
       gef: ['Ein echter Brand ist möglich, bis das Gegenteil feststeht', 'Löschanlagen (zum Beispiel CO2) können Erstickungsgefahr bedeuten', 'Personen im Gebäude, Betriebsabläufe und Gefahrstoffe'],
       vor: ['Anfahrt zur Feuerwehr-Anlaufstelle / Brandmelderzentrale', 'Feuerwehr-Schlüsseldepot öffnen, Laufkarte entnehmen', 'Brandmelderzentrale ablesen: welche Meldergruppe, welcher Melder', 'Erkundungstrupp unter Atemschutz mit Schnellangriff und Wärmebildkamera zum Melder', 'Betreiber oder Verantwortlichen ansprechen', 'Ergebnis festhalten: Brand, Täuschungsalarm oder Fehlalarm', 'Anlage an Betreiber übergeben, Schlüssel zurück ins Depot'],
       wasser: 'Schnellangriff bereithalten. Wasserversorgung erst aufbauen, wenn ein Brand bestätigt ist.',
